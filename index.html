@@ -202,7 +202,7 @@ function pintar() {
     '<main id="main"></main>';
   $('salir').onclick = salir;
   Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
-    b.onclick = function () { S.vista = b.getAttribute('data-v'); pintar(); window.scrollTo(0, 0); };
+    b.onclick = function () { S.vista = b.getAttribute('data-v'); pintar(); window.scrollTo(0, 0); refrescar(true); };   // al cambiar de pestaña trae lo último
   });
   ({nueva: vNueva, material: vMaterial, tablero: vTablero, historial: vHistorial, preparar: vPreparar,
     entrega: vEntrega, excedente: vExcedente, inventario: vInventario, cerrar: vCerrar})[S.vista]();
@@ -492,6 +492,24 @@ function vMaterial() {
   if (bajos.length) h += '<div class="sec"><h4>Bajo el stock mínimo</h4><div class="tw"><table>' + bajos.map(function (x) { return '<tr><td>' + esc(corto(x.descripcion)) + '</td><td class="n">' + cant(x.stock, x.unidad) + '</td><td class="n">mínimo ' + cant(x.stock_minimo, x.unidad) + '</td></tr>'; }).join('') + '</table></div></div>';
   $('main').innerHTML = h + '</div>';
 }
+
+/* ===== actualización automática =====
+ * Cada 30 s (y al volver a abrir la app) trae los datos nuevos de la planilla.
+ * Solo repinta las pantallas de lectura, para no borrar un formulario a medio llenar. */
+var LECTURA = ['preparar', 'tablero', 'material', 'historial'];
+function refrescar(forzar) {
+  if (!S.sesion || !S.d || refrescar.va || document.visibilityState === 'hidden') return;
+  if ($('cargando') && $('cargando').style.display === 'grid') return;
+  refrescar.va = true;
+  api('datos', S.sesion).then(function (d) {
+    refrescar.va = false;
+    var a = document.activeElement, escribiendo = a && /INPUT|SELECT|TEXTAREA/.test(a.tagName);
+    S.d = d;
+    if ((forzar === true || LECTURA.indexOf(S.vista) >= 0) && !escribiendo) { var y = window.scrollY; pintar(); window.scrollTo(0, y); }
+  }, function () { refrescar.va = false; });
+}
+setInterval(refrescar, 30000);
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') refrescar(); });
 
 /* ===== arranque ===== */
 (function () {
