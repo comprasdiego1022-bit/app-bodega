@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<base target="_top">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bodega">
+<meta name="theme-color" content="#1B4332">
+<link rel="apple-touch-icon" href="icono.png">
+<link rel="icon" href="icono.png">
+<title>Bodega Masprot</title>
+<style>
+:root{--bg:#eef2ef;--card:#fff;--tx:#14231b;--tx2:#5b6b62;--linea:#dde5e0;--verde:#1B4332;--verde2:#2D6A4F;--oro:#C98A12;
+--ok:#2f9a68;--amb:#d89416;--rojo:#d2503a;--suave:#f5f8f6;--sombra:0 10px 30px rgba(20,35,27,.12)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+/* estructura */
+.app{min-height:100%;display:flex;flex-direction:column}
+.bar{background:var(--verde);color:#fff;padding:16px 18px 14px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;position:sticky;top:0;z-index:5}
+.bar small{opacity:.75;font-size:12px;display:block}
+.bar b{display:block;font-size:18px;margin-top:2px}
+.bar .salir{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:10px;padding:8px 12px;font-size:13px;cursor:pointer}
+.tabs{display:flex;gap:4px;background:var(--card);border-bottom:1px solid var(--linea);overflow-x:auto;position:sticky;top:66px;z-index:4}
+.tabs button{flex:1;min-width:84px;border:0;background:none;padding:12px 8px;font-size:13px;font-weight:600;color:var(--tx2);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+.tabs button.on{color:var(--verde2);border-bottom-color:var(--verde2)}
+main{flex:1;width:100%;max-width:1180px;margin:0 auto;padding:16px}
+.form{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+@media (min-width:700px){.form{background:var(--card);border-radius:18px;box-shadow:var(--sombra);padding:22px}}
+/* piezas de la maqueta */
+label{font-size:12px;color:var(--tx2);font-weight:600}
+.in,input.in,select.in{width:100%;border:1px solid var(--linea);border-radius:10px;padding:11px 12px;font-size:16px;background:var(--suave);outline:none}
+input.in:focus,select.in:focus{border-color:var(--verde2);background:var(--card)}
+.btn{display:block;width:100%;border:0;background:var(--verde2);color:#fff;text-align:center;border-radius:12px;padding:14px;font-weight:700;font-size:16px;cursor:pointer;margin-top:6px}
+.btn:disabled{opacity:.55}
+.btn.sec{background:var(--suave);color:var(--verde2);border:1px solid var(--linea)}
+.foto{min-height:64px;border-radius:10px;border:2px dashed var(--linea);display:grid;place-items:center;color:var(--tx2);font-size:14px;background:repeating-linear-gradient(45deg,var(--suave),var(--suave) 10px,transparent 10px,transparent 20px);cursor:pointer;text-align:center;padding:8px}
+.foto.ok{border-style:solid;border-color:var(--ok);color:var(--ok);font-weight:700;background:rgba(47,154,104,.08)}
+.foto img{max-height:120px;max-width:100%;border-radius:8px;display:block;margin:6px auto 0}
+.ot{border:1px solid var(--linea);border-radius:12px;padding:12px;font-size:14px;background:var(--card);cursor:pointer}
+.ot .t{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+.ot .m{color:var(--tx2);font-size:13px;margin-top:6px;line-height:1.5}
+.chip{font-size:11px;font-weight:700;padding:3px 8px;border-radius:20px;color:#fff;white-space:nowrap;align-self:flex-start}
+.c-ok{background:var(--ok)}.c-amb{background:var(--amb)}.c-rojo{background:var(--rojo)}.c-gris{background:#8a9a91}
+.seg{display:flex;border:1px solid var(--linea);border-radius:10px;overflow:hidden;font-size:14px}
+.seg button{flex:1;border:0;background:var(--card);padding:11px 4px;cursor:pointer}
+.seg .on{background:var(--verde2);color:#fff;font-weight:700}
+.total{background:var(--suave);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--tx2);line-height:1.5}
+.total b{color:var(--tx)}
+.kg{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}
+.campo{position:relative}.campo input{padding-right:34px}
+.campo span{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--tx2);font-size:14px;pointer-events:none}
+.ayuda{font-size:12px;color:var(--tx2);margin-top:-6px}
+.mv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px;padding:10px 0;border-bottom:1px solid var(--linea)}
+.mv .h{color:var(--tx2);font-variant-numeric:tabular-nums;font-size:12px}.mv .d{line-height:1.4}.mv .w{grid-column:2;color:var(--tx2);font-size:12px}
+.lista{display:flex;flex-direction:column;gap:10px}
+/* tableros */
+.panel{background:var(--card);border-radius:18px;box-shadow:var(--sombra);padding:22px;margin-bottom:18px}
+.panel h3{font-size:18px}
+.panel .sub{color:var(--tx2);font-size:13px;margin-top:4px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:18px}
+.kpi{background:var(--suave);border-radius:14px;padding:14px}
+.kpi .v{font-size:28px;font-weight:800;margin-top:4px}
+.kpi .l{font-size:12px;color:var(--tx2)}
+.kpi.alerta{background:rgba(210,80,58,.12)} .kpi.alerta .v{color:var(--rojo)}
+.sec{margin-top:22px}
+.sec h4{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--tx2);margin-bottom:10px}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:9px 6px;border-bottom:1px solid var(--linea);text-align:left}
+th{font-size:12px;color:var(--tx2);font-weight:600}
+td.n,th.n{font-variant-numeric:tabular-nums;text-align:right}td.n{font-weight:600}
+.barra{display:grid;grid-template-columns:130px 1fr 62px;gap:10px;align-items:center;font-size:13px;margin:8px 0}
+.barra .p{height:14px;background:var(--suave);border-radius:7px;overflow:hidden}
+.barra .p i{display:block;height:100%;border-radius:7px}
+.alertas{border-left:4px solid var(--rojo);background:rgba(210,80,58,.08);padding:12px 14px;border-radius:8px;font-size:14px;line-height:1.5;margin-top:16px}
+.vacio{color:var(--tx2);font-size:14px;padding:18px;text-align:center;background:var(--suave);border-radius:12px}
+.pipe{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:4px}
+.pipe div{background:var(--suave);border-radius:10px;padding:10px;font-size:12px;color:var(--tx2)}
+.pipe b{display:block;font-size:20px;color:var(--tx)}
+/* entrada */
+.login{max-width:420px;margin:0 auto;padding:40px 18px;display:flex;flex-direction:column;gap:14px}
+.login h1{font-size:26px;color:var(--verde)}
+.login p{color:var(--tx2);font-size:14px;line-height:1.5}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.roles button{border:1px solid var(--linea);background:var(--card);border-radius:14px;padding:18px 8px;font-weight:700;cursor:pointer;font-size:15px}
+.roles button.on{border-color:var(--verde2);background:var(--verde2);color:#fff}
+/* avisos */
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);max-width:92%;background:#14231b;color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;box-shadow:var(--sombra);z-index:50;display:none}
+.toast.err{background:var(--rojo)}
+.cargando{position:fixed;inset:0;background:rgba(238,242,239,.6);display:none;place-items:center;z-index:40;font-weight:700;color:var(--verde2)}
+@media (max-width:640px){main{padding:14px}.barra{grid-template-columns:96px 1fr 56px}.panel{padding:16px}.kpi .v{font-size:24px}}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<div class="toast" id="toast"></div>
+<div class="cargando" id="cargando">Guardando…</div>
+<script>
+/* ===== utilidades ===== */
+var S = {sesion: null, d: null, vista: null, otSel: '', mes: ''};
+var ROLES = ['Planificación', 'Bodega', 'Supervisión', 'Gerencia'];
+var COMUNES = [['material', 'Material'], ['historial', 'Historial']];   // todas las áreas ven Material e Historial
+var CONSUMOS = [['tablero', 'Tablero']].concat(COMUNES);                 // Tablero de consumos: solo Planificación y Gerencia
+var VISTAS = {
+  'Planificación': [['nueva', 'Nueva OT']].concat(CONSUMOS),
+  'Bodega': [['preparar', 'Por preparar'], ['entrega', 'Entrega'], ['excedente', 'Excedente'], ['inventario', 'Inventario']].concat(COMUNES),
+  'Supervisión': [['cerrar', 'Cerrar OT']].concat(COMUNES),
+  'Gerencia': CONSUMOS
+};
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+function f(x, d) {
+  d = d === undefined ? 1 : d; x = Number(x) || 0;
+  var s = Math.abs(x).toFixed(d).split('.'); s[0] = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return (x < -1e-9 ? '−' : '') + s.join(',');
+}
+function pct(x) { return (x > 0 ? '+' : '') + f(x * 100, 1) + '%'; }
+function cant(x, un) { return f(x, un === 'kg' ? 2 : 0) + ' ' + un; }
+/* Dirección de la app en Google (la que termina en /exec). Si se publica otra implementación, se cambia aquí. */
+var API_URL = 'https://script.google.com/macros/s/AKfycbxy12C1SMNEXoaMw2p5xR0NyS9nwadZ2VSH0WkyRQaIVWdKUXnwKxq5XJjUHqI0iS7-/exec';
+function api(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return new Promise(function (ok, mal) {
+    if (window.google && google.script && google.script.run) {
+      var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) { mal(e); });
+      r[fn].apply(r, args);
+    } else {
+      // página fuera de Google (GitHub Pages): llama a la planilla sin cookies, así no choca con las cuentas del teléfono
+      fetch(API_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({fn: fn, args: args}), credentials: 'omit', redirect: 'follow'})
+        .then(function (r) { return r.json(); })
+        .then(function (j) { j.error ? mal(new Error(j.error)) : ok(j.ok); }, function () { mal(new Error('Sin conexión con la planilla. Revise internet y vuelva a intentar.')); });
+    }
+  });
+}
+function aviso(msg, err) {
+  var t = $('toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : ''); t.style.display = 'block';
+  clearTimeout(aviso.t); aviso.t = setTimeout(function () { t.style.display = 'none'; }, err ? 6000 : 3500);
+}
+function errorTxt(e) { return String(e && e.message || e).replace(/^Error:\s*/, '').replace(/^Exception:\s*/, ''); }
+function cargando(on, txt) { var c = $('cargando'); c.textContent = txt || 'Guardando…'; c.style.display = on ? 'grid' : 'none'; }
+function mat(c) { return (S.d.materiales.filter(function (m) { return m.codigo === c; })[0]) || {codigo: c, descripcion: c, unidad: 'u'}; }
+function ot(n) { return S.d.ots.filter(function (o) { return o.ot === n; })[0]; }
+function prod(c) { return S.d.productos.filter(function (p) { return p.codigo === c; })[0]; }
+function corto(t) { return String(t || '').replace(/\s+/g, ' ').trim(); }
+function opciones(lista, sel, vacio) {
+  return (vacio ? '<option value="">' + esc(vacio) + '</option>' : '') +
+    lista.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === sel ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('');
+}
+/* campos de kg y g separados: Bodega no escribe comas ni puntos */
+function campoKg(id, ph) {
+  return '<div class="kg"><div class="campo"><input class="in" id="' + id + '_kg" inputmode="numeric" pattern="[0-9]*" placeholder="' + esc(ph || '0') + '"><span>kg</span></div>' +
+         '<div class="campo"><input class="in" id="' + id + '_g" inputmode="numeric" pattern="[0-9]*" placeholder="0"><span>g</span></div></div>';
+}
+function campoU(id, ph) {
+  return '<div class="campo"><input class="in" id="' + id + '_u" inputmode="numeric" pattern="[0-9]*" placeholder="' + esc(ph || '0') + '"><span>u</span></div>';
+}
+function entero(id) { var v = ($(id) || {}).value || ''; v = v.replace(/\D/g, ''); return v ? Number(v) : 0; }
+function leerKg(id) { return entero(id + '_kg') + Math.min(entero(id + '_g'), 999) / 1000; }
+function leerCant(id, un) { return un === 'kg' ? leerKg(id) : entero(id + '_u'); }
+function hayDato(id, un) { return un === 'kg' ? !!(($(id + '_kg') || {}).value || ($(id + '_g') || {}).value) : !!(($(id + '_u') || {}).value); }
+
+/* ===== entrada con rol y clave ===== */
+function pintarLogin(rolSel) {
+  $('app').innerHTML = '<div class="login"><h1>Bodega Masprot</h1><p>Control de material por OT. Elija su área y escriba la clave.</p>' +
+    '<div class="roles">' + ROLES.map(function (r) { return '<button data-rol="' + r + '" class="' + (r === rolSel ? 'on' : '') + '">' + r + '</button>'; }).join('') + '</div>' +
+    '<label>Clave</label><input class="in" id="clave" type="password" inputmode="numeric" autocomplete="off">' +
+    '<button class="btn" id="entrar">Entrar</button><p style="font-size:12px">La app guarda el área en este equipo. No guarda nombres de personas.</p></div>';
+  Array.prototype.forEach.call(document.querySelectorAll('.roles button'), function (b) {
+    b.onclick = function () { pintarLogin(b.getAttribute('data-rol')); $('clave').focus(); };
+  });
+  $('entrar').onclick = function () {
+    var s = {rol: rolSel, clave: $('clave').value};
+    if (!s.rol) return aviso('Elija su área.', true);
+    cargando(true, 'Entrando…');
+    api('entrar', s).then(function () {
+      S.sesion = s; try { localStorage.setItem('bodega_sesion', JSON.stringify(s)); } catch (e) {}
+      recargar(true);
+    }, function (e) { cargando(false); aviso(errorTxt(e), true); });
+  };
+  $('clave').onkeydown = function (e) { if (e.key === 'Enter') $('entrar').click(); };
+}
+function salir() { try { localStorage.removeItem('bodega_sesion'); } catch (e) {} S.sesion = null; S.d = null; pintarLogin(); }
+
+function recargar(inicio) {
+  cargando(true, 'Cargando…');
+  return api('datos', S.sesion).then(function (d) {
+    S.d = d; cargando(false);
+    if (inicio || !S.vista) S.vista = VISTAS[d.rol][0][0];
+    pintar();
+  }, function (e) { cargando(false); aviso(errorTxt(e), true); if (/Clave|Rol/.test(errorTxt(e))) salir(); });
+}
+
+function pintar() {
+  var rol = S.d.rol, v = VISTAS[rol], tit = v.filter(function (x) { return x[0] === S.vista; })[0][1];
+  $('app').innerHTML = '<div class="bar"><div><small>' + esc(rol) + (S.otSel && /entrega|excedente/.test(S.vista) ? ' · OT ' + esc(S.otSel) : '') +
+    '</small><b>' + esc(tit) + '</b></div><button class="salir" id="salir">Salir</button></div>' +
+    '<nav class="tabs">' + v.map(function (x) { return '<button data-v="' + x[0] + '" class="' + (x[0] === S.vista ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</nav>' +
+    '<main id="main"></main>';
+  $('salir').onclick = salir;
+  Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
+    b.onclick = function () { S.vista = b.getAttribute('data-v'); pintar(); window.scrollTo(0, 0); };
+  });
+  ({nueva: vNueva, material: vMaterial, tablero: vTablero, historial: vHistorial, preparar: vPreparar,
+    entrega: vEntrega, excedente: vExcedente, inventario: vInventario, cerrar: vCerrar})[S.vista]();
+}
+function guardar(fn, datos, despues) {
+  cargando(true);
+  return api(fn, S.sesion, datos).then(function (msg) {
+    aviso(msg); if (despues) despues(); return recargar();
+  }, function (e) { cargando(false); aviso(errorTxt(e), true); });
+}
+function seguro(lineas) {
+  // lineas: [{nombre, dato, receta}] → pregunta si algún dato se aleja más del límite de la receta
+  var lim = S.d.cfg.confirmar, raros = lineas.filter(function (l) { return l.receta > 0 && Math.abs(l.dato / l.receta - 1) > lim; });
+  if (!raros.length) return true;
+  return confirm('¿Está seguro?\n\n' + raros.map(function (l) { return l.nombre + ': ' + l.txt + ' (receta ' + l.txtRec + ')'; }).join('\n') +
+                 '\n\nEl dato se aleja más de ' + Math.round(lim * 100) + '% de la receta.');
+}
+function otsAbiertas() { return S.d.ots.filter(function (o) { return o.estado !== 'Cerrada'; }); }
+function selectorOT(lista, sel, id) {
+  return '<select class="in" id="' + (id || 'selOT') + '">' + opciones(lista.map(function (o) { return [o.ot, o.ot + ' · ' + corto(o.descripcion)]; }), sel, 'Elegir OT…') + '</select>';
+}
+
+/* ===== Planificación: nueva OT ===== */
+function vNueva() {
+  var ps = S.d.productos.slice().sort(function (a, b) { return a.descripcion.localeCompare(b.descripcion); });
+  $('main').innerHTML = '<div class="form"><label>N° de OT</label><input class="in" id="nOT" inputmode="numeric" pattern="[0-9]*" placeholder="Ej. 52990">' +
+    '<label>Producto</label><select class="in" id="nProd">' + opciones(ps.map(function (p) { return [p.codigo, corto(p.descripcion) + ' · ' + p.codigo]; }), '', 'Elegir producto…') + '</select>' +
+    '<label>Cantidad programada</label>' + campoU('nCant', 'Ej. 4000') +
+    '<label>Máquina</label><select class="in" id="nMaq">' + opciones(S.d.maquinas.map(function (m) { return [m, m]; }), '', 'Elegir máquina…') + '</select>' +
+    '<label>Foto de la OT</label><label class="foto" id="nFotoBox">📷 Tomar o subir foto<input type="file" id="nFoto" accept="image/*" capture="environment" hidden></label>' +
+    '<div class="total" id="nRes">Al elegir el producto y la cantidad, aquí aparece el material de la receta.</div>' +
+    '<button class="btn" id="nGo">Enviar a bodega</button></div>';
+  var foto = null;
+  function resumen() {
+    var p = $('nProd').value, c = entero('nCant_u');
+    if (p && prod(p)) $('nMaq').value = $('nMaq').value || prod(p).maquina;
+    if (!p || !c) return;
+    var r = (S.d.recetas[p] || []);
+    $('nRes').innerHTML = r.length ? '<b>Material según la receta</b><br>' + r.map(function (x) { var m = mat(x.material); return esc(corto(m.descripcion)) + ': <b>' + cant(x.por_unidad * c, m.unidad) + '</b>'; }).join('<br>')
+      : 'Este producto no tiene receta cargada. Agréguela en la hoja Recetas.';
+  }
+  $('nProd').onchange = resumen; $('nCant_u').oninput = resumen;
+  $('nFoto').onchange = function () {
+    var file = this.files[0]; if (!file) return;
+    achicar(file, function (url) {
+      foto = url; $('nFotoBox').className = 'foto ok';
+      $('nFotoBox').innerHTML = '✓ Foto adjunta<img src="' + url + '"><input type="file" id="nFoto" accept="image/*" capture="environment" hidden>';
+    });
+  };
+  $('nGo').onclick = function () {
+    var d = {ot: $('nOT').value.trim(), producto: $('nProd').value, cantidad: entero('nCant_u'), maquina: $('nMaq').value, foto: foto};
+    if (!d.ot || !d.producto || !d.cantidad || !d.maquina) return aviso('Complete OT, producto, cantidad y máquina.', true);
+    guardar('nuevaOT', d);
+  };
+}
+function achicar(file, cb) {
+  var img = new Image(), rd = new FileReader();
+  rd.onload = function () {
+    img.onload = function () {
+      var k = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); cb(c.toDataURL('image/jpeg', 0.75));
+    };
+    img.src = rd.result;
+  };
+  rd.readAsDataURL(file);
+}
+
+/* ===== Bodega: OT por preparar ===== */
+function vPreparar() {
+  var L = otsAbiertas();
+  $('main').innerHTML = '<div class="form"><div class="lista">' + (L.length ? L.map(function (o) {
+    var chip = o.estado === 'Por preparar' ? '<span class="chip c-amb">Preparar</span>' : '<span class="chip c-gris">En producción</span>';
+    return '<div class="ot" data-ot="' + esc(o.ot) + '"><div class="t"><span>' + esc(o.ot) + ' · ' + esc(corto(o.descripcion)) + '</span>' + chip + '</div>' +
+      '<div class="m">' + f(o.cantidad, 0) + ' u · ' + esc(o.maquina) + '<br>' + o.lineas.filter(function (l) { return l.receta_ot > 0; }).map(function (l) {
+        return esc(corto(l.descripcion)) + ': <b>' + cant(l.receta_ot, l.unidad) + '</b>' + (l.entregado ? ' · entregado ' + cant(l.entregado, l.unidad) : ''); }).join('<br>') +
+      (o.foto ? '<br><a href="' + esc(o.foto) + '" target="_blank" rel="noopener">Ver foto de la OT</a>' : '') + '</div></div>';
+  }).join('') : '<div class="vacio">No hay OT por preparar.</div>') + '</div></div>';
+  Array.prototype.forEach.call(document.querySelectorAll('.ot[data-ot]'), function (el) {
+    el.onclick = function (e) { if (e.target.tagName === 'A') return; S.otSel = el.getAttribute('data-ot'); S.vista = 'entrega'; pintar(); window.scrollTo(0, 0); };
+  });
+}
+
+/* ===== Bodega: entrega ===== */
+function vEntrega() {
+  var L = otsAbiertas(), o = ot(S.otSel);
+  if (o && o.estado === 'Cerrada') o = null;
+  var h = '<div class="form"><label>OT</label>' + selectorOT(L, o ? o.ot : '');
+  if (o) {
+    var lin = o.lineas.filter(function (l) { return l.tipo !== 'Molienda'; });
+    h += '<div class="total">' + esc(corto(o.descripcion)) + ' · ' + f(o.cantidad, 0) + ' u · ' + esc(o.maquina) + '</div>';
+    lin.forEach(function (l, i) {
+      h += '<label>' + esc(corto(l.descripcion)) + '</label>' + (l.unidad === 'kg' ? campoKg('e' + i) : campoU('e' + i)) +
+        '<div class="ayuda">Receta ' + cant(l.receta_ot, l.unidad) + (l.entregado ? ' · ya entregado ' + cant(l.entregado, l.unidad) : '') + '</div>';
+    });
+    var mols = S.d.materiales.filter(function (m) { return m.tipo === 'Molienda'; });
+    h += '<label>Molienda usada (opcional)</label><select class="in" id="eMol">' + opciones(mols.map(function (m) { return [m.codigo, corto(m.descripcion) + ' · stock ' + f(m.stock, 1) + ' kg']; }), '', 'Sin molienda') + '</select>' + campoKg('eMolC') +
+      '<div class="total" id="eTot">Escriba lo que entregó realmente. Si no entrega un material, deje el campo vacío.</div>' +
+      '<button class="btn" id="eGo">Guardar entrega</button>';
+    S._lin = lin;
+  } else h += '<div class="vacio">Elija la OT que va a entregar.</div>';
+  $('main').innerHTML = h + '</div>';
+  $('selOT').onchange = function () { S.otSel = this.value; pintar(); };
+  if (!o) return;
+  function total() {
+    var kg = 0, rec = 0;
+    S._lin.forEach(function (l, i) { if (l.unidad === 'kg') { kg += leerKg('e' + i); rec += l.receta_ot; } });
+    kg += leerKg('eMolC');
+    $('eTot').innerHTML = 'Total entregado: <b>' + f(kg, 2) + ' kg</b> · receta pide ' + f(rec, 2) + ' kg<br>Fecha y hora: se guardan solas.';
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('main input'), function (i) { i.oninput = total; });
+  $('eGo').onclick = function () {
+    var lineas = [], chk = [];
+    S._lin.forEach(function (l, i) {
+      if (!hayDato('e' + i, l.unidad)) return;
+      var c = leerCant('e' + i, l.unidad); if (c <= 0) return;
+      lineas.push({material: l.material, cantidad: c});
+      chk.push({nombre: corto(l.descripcion), dato: c + l.entregado, receta: l.receta_ot, txt: cant(c, l.unidad), txtRec: cant(l.receta_ot, l.unidad)});
+    });
+    var mol = {material: $('eMol').value, cantidad: leerKg('eMolC')};
+    if (mol.cantidad > 0 && !mol.material) return aviso('Elija qué molienda usó.', true);
+    if (!lineas.length && !(mol.cantidad > 0)) return aviso('Escriba al menos una cantidad.', true);
+    if (!seguro(chk)) return;
+    guardar('entrega', {ot: o.ot, lineas: lineas, molienda: mol});
+  };
+}
+
+/* ===== Bodega: excedente y molienda ===== */
+function vExcedente() {
+  var L = S.d.ots.filter(function (x) { return x.con_entrega; }), o = ot(S.otSel);
+  if (o && !o.con_entrega) o = null;
+  var h = '<div class="form"><label>OT</label>' + selectorOT(L, o ? o.ot : '');
+  if (o) {
+    var lin = o.lineas.filter(function (l) { return l.entregado > 0 || l.recibido > 0; });
+    S._dest = S._dest || '';
+    h += '<label>¿Adónde va el excedente?</label><div class="seg"><button id="xB" class="' + (S._dest === '' ? 'on' : '') + '">Vuelve a bodega</button><button id="xO" class="' + (S._dest !== '' ? 'on' : '') + '">Pasa a otra OT</button></div>';
+    if (S._dest !== '') h += selectorOT(otsAbiertas().filter(function (x) { return x.ot !== o.ot; }), S._dest === '*' ? '' : S._dest, 'xDest');
+    h += '<label style="margin-top:6px">¿Cuánto sobró de cada material?</label>';
+    lin.forEach(function (l, i) {
+      h += '<label>' + esc(corto(l.descripcion)) + '</label>' + (l.unidad === 'kg' ? campoKg('x' + i) : campoU('x' + i)) +
+        '<div class="ayuda">Entregado ' + cant(l.entregado + l.recibido, l.unidad) + (l.devuelto + l.pasa ? ' · ya devuelto ' + cant(l.devuelto + l.pasa, l.unidad) : '') + '</div>';
+    });
+    var mols = S.d.materiales.filter(function (m) { return m.tipo === 'Molienda'; });
+    h += '<label>Merma molida (opcional)</label><select class="in" id="xMol">' + opciones(mols.map(function (m) { return [m.codigo, corto(m.descripcion)]; }), '', 'Sin merma molida') + '</select>' + campoKg('xMolC') +
+      '<button class="btn" id="xGo">Guardar</button>';
+    S._xlin = lin;
+  } else h += '<div class="vacio">Elija una OT que ya tenga entrega.</div>';
+  $('main').innerHTML = h + '</div>';
+  $('selOT').onchange = function () { S.otSel = this.value; pintar(); };
+  if (!o) return;
+  $('xB').onclick = function () { S._dest = ''; pintar(); };
+  $('xO').onclick = function () { S._dest = '*'; pintar(); };
+  if ($('xDest')) $('xDest').onchange = function () { S._dest = this.value || '*'; };
+  $('xGo').onclick = function () {
+    var dest = S._dest === '*' ? '' : S._dest;
+    if (S._dest === '*' || (S._dest !== '' && !dest)) return aviso('Elija la OT que recibe el excedente.', true);
+    var lineas = [];
+    S._xlin.forEach(function (l, i) { var c = leerCant('x' + i, l.unidad); if (c > 0) lineas.push({material: l.material, cantidad: c}); });
+    var molida = {material: $('xMol').value, cantidad: leerKg('xMolC')};
+    if (molida.cantidad > 0 && !molida.material) return aviso('Elija el tipo de molienda.', true);
+    if (!lineas.length && !(molida.cantidad > 0)) return aviso('Escriba al menos una cantidad.', true);
+    guardar('excedente', {ot: o.ot, destino: dest, lineas: lineas, molida: molida}, function () { S._dest = ''; });
+  };
+}
+
+/* ===== Bodega: inventario e ingreso ===== */
+function vInventario() {
+  S._inv = S._inv || 'conteo';
+  var ms = S.d.materiales.slice().sort(function (a, b) { return a.descripcion.localeCompare(b.descripcion); });
+  var sel = '<select class="in" id="iMat">' + opciones(ms.map(function (m) { return [m.codigo, corto(m.descripcion) + ' (' + m.unidad + ')']; }), S._iMat || '', 'Elegir material…') + '</select>';
+  var m = S._iMat ? mat(S._iMat) : null;
+  var h = '<div class="form"><div class="seg"><button id="iC" class="' + (S._inv === 'conteo' ? 'on' : '') + '">Conteo</button><button id="iI" class="' + (S._inv === 'ingreso' ? 'on' : '') + '">Ingreso de material</button></div>' +
+    '<label>Material</label>' + sel;
+  if (S._inv === 'conteo') {
+    h += m ? '<div class="total">La app calcula: <b>' + cant(m.stock, m.unidad) + '</b></div><label>Lo que contó usted</label>' + (m.unidad === 'kg' ? campoKg('iCont') : campoU('iCont')) +
+      '<label>Motivo de la diferencia</label><select class="in" id="iMot">' + opciones([['Conteo mensual', 'Conteo mensual'], ['Inventario general', 'Inventario general'], ['Material dañado', 'Material dañado'], ['Error de registro', 'Error de registro'], ['Otro', 'Otro']], 'Conteo mensual') + '</select>' +
+      '<div class="total" id="iDif">La diferencia queda en el historial. No se borra.</div><button class="btn" id="iGo">Guardar conteo</button>' : '<div class="vacio">Elija el material que contó.</div>';
+  } else {
+    h += m ? '<div class="total">Stock actual: <b>' + cant(m.stock, m.unidad) + '</b></div><label>Cantidad que ingresó</label>' + (m.unidad === 'kg' ? campoKg('iIng') : campoU('iIng')) +
+      '<label>Nota (opcional)</label><input class="in" id="iNota" placeholder="Ej. guía de despacho 1234"><button class="btn" id="iGo">Guardar ingreso</button>' : '<div class="vacio">Elija el material que llegó.</div>';
+  }
+  $('main').innerHTML = h + '</div>';
+  $('iC').onclick = function () { S._inv = 'conteo'; pintar(); };
+  $('iI').onclick = function () { S._inv = 'ingreso'; pintar(); };
+  $('iMat').onchange = function () { S._iMat = this.value; pintar(); };
+  if (!m) return;
+  if (S._inv === 'conteo') {
+    var dif = function () { if (!hayDato('iCont', m.unidad)) return; var d = leerCant('iCont', m.unidad) - m.stock; $('iDif').innerHTML = 'Diferencia: <b style="color:' + (Math.abs(d) > 1e-9 ? 'var(--rojo)' : 'var(--ok)') + '">' + (d > 0 ? '+' : '') + cant(d, m.unidad) + '</b> · queda en el historial, no se borra'; };
+    Array.prototype.forEach.call(document.querySelectorAll('main input'), function (i) { i.oninput = dif; });
+    $('iGo').onclick = function () {
+      if (!hayDato('iCont', m.unidad)) return aviso('Escriba lo que contó.', true);
+      guardar('inventario', {material: m.codigo, contado: leerCant('iCont', m.unidad), motivo: $('iMot').value});
+    };
+  } else $('iGo').onclick = function () {
+    var c = leerCant('iIng', m.unidad); if (!(c > 0)) return aviso('Escriba la cantidad que ingresó.', true);
+    guardar('ingreso', {material: m.codigo, cantidad: c, nota: $('iNota').value});
+  };
+}
+
+/* ===== Supervisión: cerrar OT ===== */
+function vCerrar() {
+  var L = otsAbiertas(), o = ot(S.otSel); if (o && o.estado === 'Cerrada') o = null;
+  var h = '<div class="form"><label>N° de OT</label>' + selectorOT(L, o ? o.ot : '');
+  if (o) h += '<div class="total">' + esc(corto(o.descripcion)) + ' · programadas ' + f(o.cantidad, 0) + ' u</div>' +
+    '<label>Máquina</label><select class="in" id="cMaq">' + opciones(S.d.maquinas.map(function (m) { return [m, m]; }), o.maquina) + '</select>' +
+    '<label>Unidades buenas</label>' + campoU('cB') + '<label>Unidades de merma</label>' + campoU('cM') +
+    '<div class="total">Usar las mismas cifras que se cargan en el ERP.</div><button class="btn" id="cGo">Cerrar OT</button>';
+  else h += '<div class="vacio">Elija la OT que va a cerrar.</div>';
+  $('main').innerHTML = h + '</div>';
+  $('selOT').onchange = function () { S.otSel = this.value; pintar(); };
+  if (!o) return;
+  $('cGo').onclick = function () {
+    var b = entero('cB_u'), mm = entero('cM_u');
+    if (!b) return aviso('Escriba las unidades buenas.', true);
+    if (!seguro([{nombre: 'Unidades buenas', dato: b, receta: o.cantidad, txt: f(b, 0) + ' u', txtRec: 'programadas ' + f(o.cantidad, 0) + ' u'}])) return;
+    guardar('cerrarOT', {ot: o.ot, buenas: b, merma: mm, maquina: $('cMaq').value}, function () { S.otSel = ''; });
+  };
+}
+
+/* ===== historial ===== */
+function vHistorial() {
+  var H = S.d.historial.filter(function (x) { return !S._hOT || x.ot === S._hOT; });
+  var ots = S.d.ots.map(function (o) { return [o.ot, o.ot + ' · ' + corto(o.descripcion)]; });
+  $('main').innerHTML = '<div class="form"><label>Filtrar por OT</label><select class="in" id="hOT">' + opciones(ots, S._hOT || '', 'Todas las OT') + '</select><div>' +
+    (H.length ? H.map(function (x) {
+      return '<div class="mv"><span class="h">' + esc(x.fecha) + '</span><span class="d"><b>' + esc(x.accion) + (x.ot ? ' · OT ' + esc(x.ot) : '') + '</b>: ' + esc(x.detalle) + '</span><span class="w">' + esc(x.rol) + '</span></div>';
+    }).join('') : '<div class="vacio">Sin movimientos todavía.</div>') + '</div></div>';
+  $('hOT').onchange = function () { S._hOT = this.value; pintar(); };
+}
+
+/* ===== tablero de Gerencia ===== */
+var MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+function nomMes(k) { var p = k.split('-'); return MESES[Number(p[1]) - 1] + ' ' + p[0]; }
+function colorBrecha(b, u) { return b > u ? 'var(--rojo)' : b > u / 2 ? 'var(--amb)' : 'var(--ok)'; }
+function vTablero() {
+  var t = S.d.tablero, u = S.d.cfg.umbral, ks = Object.keys(t.meses).sort().reverse();
+  if (!S.mes || ks.indexOf(S.mes) < 0) S.mes = ks[0] || '';
+  var m = t.meses[S.mes];
+  var h = '<div class="panel"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start"><div><h3>Consumo estimado vs receta' + (S.mes ? ' · ' + nomMes(S.mes) : '') + '</h3>' +
+    '<div class="sub">OT cerradas con entrega registrada · datos al día según lo que registra cada área</div></div>' +
+    (ks.length > 1 ? '<select class="in" id="tMes" style="width:auto">' + opciones(ks.map(function (k) { return [k, nomMes(k)]; }), S.mes) + '</select>' : '') + '</div>';
+  if (!m) { $('main').innerHTML = h + '<div class="vacio" style="margin-top:16px">Todavía no hay OT cerradas con entrega registrada.</div></div>' + alertasHtml(t); return; }
+  var dif = m.kg_consumo - m.kg_receta, br = m.kg_receta ? m.kg_consumo / m.kg_receta - 1 : 0;
+  h += '<div class="kpis"><div class="kpi' + (br > u ? ' alerta' : '') + '"><div class="l">Kg sobre la receta en el mes</div><div class="v">' + (dif > 0 ? '+' : '') + f(dif, 0) + ' kg</div></div>' +
+    '<div class="kpi"><div class="l">Brecha total</div><div class="v">' + pct(br) + '</div></div>' +
+    '<div class="kpi"><div class="l">Molienda reutilizada</div><div class="v">' + f(m.molienda, 0) + ' kg</div></div>' +
+    '<div class="kpi"><div class="l">OT cerradas</div><div class="v">' + m.cerradas + '</div></div></div>';
+  h += alertasHtml(t, true);
+  h += '<div class="sec"><h4>Productos según brecha</h4><div class="tw"><table><tr><th>Producto</th><th class="n">OT</th><th class="n">g/pieza real</th><th class="n">Receta</th><th class="n">Brecha</th><th></th></tr>' +
+    m.productos.map(function (p) {
+      return '<tr><td>' + esc(corto(p.descripcion)) + '</td><td class="n">' + p.ots + '</td><td class="n">' + f(p.g_real, p.g_real < 100 ? 1 : 0) + '</td><td class="n">' + f(p.g_rec, p.g_rec < 100 ? 1 : 0) + '</td><td class="n">' + pct(p.brecha) + '</td><td>' +
+        (p.brecha > u ? '<span class="chip c-rojo">Revisión técnica</span>' : '<span class="chip c-ok">Sin diferencia</span>') + '</td></tr>';
+    }).join('') + '</table></div></div>';
+  var mx = Math.max.apply(null, m.maquinas.map(function (x) { return Math.abs(x.brecha); }).concat([0.0001]));
+  h += '<div class="sec"><h4>Brecha según la máquina</h4>' + m.maquinas.map(function (x) {
+    return '<div class="barra"><span>' + esc(x.maquina) + '</span><div class="p"><i style="width:' + Math.max(3, Math.abs(x.brecha) / mx * 100).toFixed(0) + '%;background:' + colorBrecha(x.brecha, u) + '"></i></div><b>' + pct(x.brecha).replace(',0%', '%') + '</b></div>';
+  }).join('') + '</div>';
+  if (m.molienda_color.length) {
+    var mm = Math.max.apply(null, m.molienda_color.map(function (x) { return x.kg; }));
+    h += '<div class="sec"><h4>Molienda reutilizada por color</h4>' + m.molienda_color.map(function (x) {
+      var col = /AMARILL/i.test(x.material) ? '#d89416' : /VERDE/i.test(x.material) ? '#2f9a68' : /AZUL/i.test(x.material) ? '#3b7dd8' : /BLANC/i.test(x.material) ? '#9aa8a0' : '#6b7c73';
+      return '<div class="barra"><span>' + esc(corto(x.material).replace(/^MOLIENDA\s*/i, '')) + '</span><div class="p"><i style="width:' + (x.kg / mm * 100).toFixed(0) + '%;background:' + col + '"></i></div><b>' + f(x.kg, 0) + ' kg</b></div>';
+    }).join('') + '</div>';
+  }
+  $('main').innerHTML = h + '</div>';
+  if ($('tMes')) $('tMes').onchange = function () { S.mes = this.value; pintar(); };
+}
+function alertasHtml(t, dentro) {
+  if (!t.alertas.length) return '';
+  var h = '<div class="alertas">' + t.alertas.slice(0, 3).map(function (a) { return '🔔 <b>Alerta ' + esc(a.fecha.slice(0, 5)) + ' · OT ' + esc(a.ot) + ':</b> ' + esc(a.detalle) + '.'; }).join('<br>') + '</div>';
+  return dentro ? h : '<div class="panel">' + h + '</div>';
+}
+
+/* ===== material para las OT por hacer ===== */
+function vMaterial() {
+  var P = S.d.por_hacer, porHacer = S.d.ots.filter(function (o) { return o.estado === 'Por preparar'; });
+  var falta = P.filter(function (x) { return x.stock < x.requerido; }), justo = P.filter(function (x) { return x.stock >= x.requerido && x.stock < 1.25 * x.requerido; });
+  var h = '<div class="panel"><h3>Material para las OT por hacer</h3><div class="sub">Stock al día: baja solo con cada entrega registrada por Bodega</div>';
+  if (falta.length || justo.length) h += '<div class="alertas">' + falta.map(function (x) { return '⚠️ <b>' + esc(corto(x.descripcion)) + ':</b> faltan <b>' + cant(x.requerido - x.stock, x.unidad) + '</b> para la OT ' + x.ots.join(', ') + '.'; })
+    .concat(justo.map(function (x) { return '⚠️ <b>' + esc(corto(x.descripcion)) + ':</b> alcanza justo para la OT ' + x.ots.join(', ') + '.'; })).join('<br>') + '</div>';
+  h += '<div class="sec"><h4>OT por hacer</h4>' + (porHacer.length ? '<div class="pipe">' + porHacer.map(function (o) { return '<div><b>' + esc(o.ot) + '</b>' + esc(corto(o.descripcion)) + '</div>'; }).join('') + '</div>' : '<div class="vacio">No hay OT por preparar.</div>') + '</div>';
+  if (P.length) h += '<div class="sec"><h4>Stock al día</h4><div class="tw"><table><tr><th>Material</th><th class="n">Stock</th><th class="n">OT por hacer</th><th></th></tr>' + P.map(function (x) {
+    var e = x.stock < x.requerido ? ['c-rojo', 'Falta'] : x.stock < 1.25 * x.requerido ? ['c-amb', 'Justo'] : ['c-ok', 'Alcanza'];
+    return '<tr><td>' + esc(corto(x.descripcion)) + '</td><td class="n">' + cant(x.stock, x.unidad) + '</td><td class="n">' + cant(x.requerido, x.unidad) + '</td><td><span class="chip ' + e[0] + '">' + e[1] + '</span></td></tr>';
+  }).join('') + '</table></div></div>';
+  var bajos = S.d.materiales.filter(function (x) { return x.stock_minimo > 0 && x.stock < x.stock_minimo; });
+  if (bajos.length) h += '<div class="sec"><h4>Bajo el stock mínimo</h4><div class="tw"><table>' + bajos.map(function (x) { return '<tr><td>' + esc(corto(x.descripcion)) + '</td><td class="n">' + cant(x.stock, x.unidad) + '</td><td class="n">mínimo ' + cant(x.stock_minimo, x.unidad) + '</td></tr>'; }).join('') + '</table></div></div>';
+  $('main').innerHTML = h + '</div>';
+}
+
+/* ===== arranque ===== */
+(function () {
+  var s = null; try { s = JSON.parse(localStorage.getItem('bodega_sesion') || 'null'); } catch (e) {}
+  if (s && s.rol) { S.sesion = s; recargar(true); } else pintarLogin();
+})();
+</script>
+</body>
+</html>
