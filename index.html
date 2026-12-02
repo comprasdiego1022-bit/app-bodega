@@ -376,6 +376,12 @@ function vEntrega() {
     var mol = {material: $('eMol').value, cantidad: leerKg('eMolC')};
     if (mol.cantidad > 0 && !mol.material) return aviso('Elija qué molienda usó.', true);
     if (!lineas.length && !(mol.cantidad > 0)) return aviso('Escriba al menos una cantidad.', true);
+    // stock insuficiente: avisa, pero deja guardar (el material salió igual; el stock se corrige con un Conteo)
+    var pide = lineas.slice(); if (mol.cantidad > 0) pide.push(mol);
+    var cortos = pide.filter(function (l) { var m = mat(l.material); return m && l.cantidad > m.stock + 1e-9; });
+    if (cortos.length && !confirm('La app tiene menos stock que lo que va a entregar:\n\n' + cortos.map(function (l) { var m = mat(l.material);
+        return corto(m.descripcion) + ': entrega ' + cant(l.cantidad, m.unidad) + ', stock ' + cant(m.stock, m.unidad); }).join('\n') +
+        '\n\nSi el material salió igual, guarde y después haga un Conteo en Inventario. ¿Guardar?')) return;
     if (!seguro(chk)) return;
     guardar('entrega', {ot: o.ot, lineas: lineas, molienda: mol});
   };
@@ -390,7 +396,8 @@ function vExcedente() {
     var lin = o.lineas.filter(function (l) { return l.entregado > 0 || l.recibido > 0; });
     S._dest = S._dest || '';
     h += '<label>¿Adónde va el excedente?</label><div class="seg"><button id="xB" class="' + (S._dest === '' ? 'on' : '') + '">Vuelve a bodega</button><button id="xO" class="' + (S._dest !== '' ? 'on' : '') + '">Pasa a otra OT</button></div>';
-    if (S._dest !== '') h += selectorOT(otsAbiertas().filter(function (x) { return x.ot !== o.ot; }), S._dest === '*' ? '' : S._dest, 'xDest');
+    // solo OT abiertas que usan alguno de estos materiales
+    if (S._dest !== '') h += selectorOT(otsAbiertas().filter(function (x) { return x.ot !== o.ot && x.lineas.some(function (y) { return y.receta_ot > 0 && lin.some(function (l) { return l.material === y.material; }); }); }), S._dest === '*' ? '' : S._dest, 'xDest');
     h += '<label style="margin-top:6px">¿Cuánto sobró de cada material?</label>';
     lin.forEach(function (l, i) {
       h += '<label>' + esc(corto(l.descripcion)) + '</label>' + (l.unidad === 'kg' ? campoKg('x' + i) : campoU('x' + i)) +
@@ -412,7 +419,10 @@ function vExcedente() {
     var dest = S._dest === '*' ? '' : S._dest;
     if (S._dest === '*' || (S._dest !== '' && !dest)) return aviso('Elija la OT que recibe el excedente.', true);
     var lineas = [];
-    S._xlin.forEach(function (l, i) { var c = leerCant('x' + i, l.unidad); if (c > 0) lineas.push({material: l.material, cantidad: c}); });
+    var demas = null;
+    S._xlin.forEach(function (l, i) { var c = leerCant('x' + i, l.unidad); if (c > 0) lineas.push({material: l.material, cantidad: c});
+      if (c > l.entregado + l.recibido - l.devuelto - l.pasa + 1e-9) demas = demas || l; });
+    if (demas) return aviso(corto(demas.descripcion) + ': sobra más de lo que se entregó a la OT. Revise la cantidad.', true);
     var molida = {material: $('xMol').value, cantidad: leerKg('xMolC')};
     if (molida.cantidad > 0 && !molida.material) return aviso('Elija el tipo de molienda.', true);
     if (!lineas.length && !(molida.cantidad > 0)) return aviso('Escriba al menos una cantidad.', true);
@@ -535,7 +545,7 @@ function alertasHtml(t, dentro) {
 function vMaterial() {
   var P = S.d.por_hacer, porHacer = S.d.ots.filter(function (o) { return o.estado === 'Por preparar'; });
   var falta = P.filter(function (x) { return x.stock < x.requerido; }), justo = P.filter(function (x) { return x.stock >= x.requerido && x.stock < 1.25 * x.requerido; });
-  var h = '<div class="panel"><h3>Material para las OT por hacer</h3><div class="sub">Stock al día: baja solo con cada entrega registrada por Bodega</div>';
+  var h = '<div class="panel"><h3>Material para las OT por hacer</h3><div class="sub">Stock al día: baja solo con cada entrega registrada por Bodega. Incluye lo que falta entregar de las OT ya iniciadas.</div>';
   if (falta.length || justo.length) h += '<div class="alertas">' + falta.map(function (x) { return '⚠️ <b>' + esc(corto(x.descripcion)) + ':</b> faltan <b>' + cant(x.requerido - x.stock, x.unidad) + '</b> para la OT ' + x.ots.join(', ') + '.'; })
     .concat(justo.map(function (x) { return '⚠️ <b>' + esc(corto(x.descripcion)) + ':</b> alcanza justo para la OT ' + x.ots.join(', ') + '.'; })).join('<br>') + '</div>';
   h += '<div class="sec"><h4>OT por hacer</h4>' + (porHacer.length ? '<div class="pipe">' + porHacer.map(function (o) { return '<div><b>' + esc(o.ot) + '</b>' + esc(corto(o.descripcion)) + '</div>'; }).join('') + '</div>' : '<div class="vacio">No hay OT por preparar.</div>') + '</div>';
