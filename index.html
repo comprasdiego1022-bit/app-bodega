@@ -149,8 +149,8 @@ function aviso(msg, err) {
 /* ===== avisos al celular (Firebase) =====
  * Estos datos de Firebase son públicos por diseño (no son claves secretas): solo dicen a qué proyecto pertenece la app.
  * Mientras estén vacíos, el botón de avisos no aparece. */
-var FIREBASE = {apiKey: '', authDomain: '', projectId: '', storageBucket: '', messagingSenderId: '', appId: ''};
-var VAPID = '';
+var FIREBASE = {apiKey: 'AIzaSyDU4EdRSADsWGuG7oKCX95fmbMUWLuLd-k', authDomain: 'app-bodega-masprot.firebaseapp.com', projectId: 'app-bodega-masprot', storageBucket: 'app-bodega-masprot.firebasestorage.app', messagingSenderId: '27356484094', appId: '1:27356484094:web:96243bac1b46df32e430af'};
+var VAPID = 'BAf7JyPYfGQhmbJBiIXyldgz3I80awaXkT4mT__HPWEKbPZchK9bsdRWcTngVj4AqSN_dywKELrodBOCPrBT9ss';
 var FB_VER = '10.12.2';
 function avisoGuardado() { try { return JSON.parse(localStorage.getItem('bodega_aviso') || 'null'); } catch (e) { return null; } }
 function avisosPosibles() { return !!(FIREBASE.projectId && VAPID); }
