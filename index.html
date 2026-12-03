@@ -10,6 +10,7 @@
 <meta name="theme-color" content="#1B4332">
 <link rel="apple-touch-icon" href="icono.png">
 <link rel="icon" href="icono.png">
+<link rel="manifest" href="manifest.json">
 <title>Bodega Masprot</title>
 <style>
 :root{--bg:#eef2ef;--card:#fff;--tx:#14231b;--tx2:#5b6b62;--linea:#dde5e0;--verde:#1B4332;--verde2:#2D6A4F;--oro:#C98A12;
@@ -23,6 +24,7 @@ button,input,select{font:inherit;color:inherit}
 .bar{background:var(--verde);color:#fff;padding:16px 18px 14px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;position:sticky;top:0;z-index:5}
 .bar small{opacity:.75;font-size:12px;display:block}
 .bar b{display:block;font-size:18px;margin-top:2px}
+.bar .btns{display:flex;gap:6px}
 .bar .salir{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:10px;padding:8px 12px;font-size:13px;cursor:pointer}
 .tabs{display:flex;gap:4px;background:var(--card);border-bottom:1px solid var(--linea);overflow-x:auto;position:sticky;top:66px;z-index:4}
 .tabs button{flex:1;min-width:84px;border:0;background:none;padding:12px 8px;font-size:13px;font-weight:600;color:var(--tx2);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
@@ -144,6 +146,52 @@ function aviso(msg, err) {
   var t = $('toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : ''); t.style.display = 'block';
   clearTimeout(aviso.t); aviso.t = setTimeout(function () { t.style.display = 'none'; }, err ? 6000 : 3500);
 }
+/* ===== avisos al celular (Firebase) =====
+ * Estos datos de Firebase son públicos por diseño (no son claves secretas): solo dicen a qué proyecto pertenece la app.
+ * Mientras estén vacíos, el botón de avisos no aparece. */
+var FIREBASE = {apiKey: '', authDomain: '', projectId: '', storageBucket: '', messagingSenderId: '', appId: ''};
+var VAPID = '';
+var FB_VER = '10.12.2';
+function avisoGuardado() { try { return JSON.parse(localStorage.getItem('bodega_aviso') || 'null'); } catch (e) { return null; } }
+function avisosPosibles() { return !!(FIREBASE.projectId && VAPID); }
+function avisosActivos() { var a = avisoGuardado(); return !!(a && S.d && a.rol === S.d.rol && window.Notification && Notification.permission === 'granted'); }
+function esIphone() { return /iPhone|iPad|iPod/.test(navigator.userAgent); }
+function instalada() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
+function cargarScript(src) { return new Promise(function (ok, mal) { var e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = mal; document.head.appendChild(e); }); }
+function firebaseListo() {
+  if (firebaseListo.p) return firebaseListo.p;
+  var base = 'https://www.gstatic.com/firebasejs/' + FB_VER + '/';
+  firebaseListo.p = cargarScript(base + 'firebase-app-compat.js').then(function () { return cargarScript(base + 'firebase-messaging-compat.js'); })
+    .then(function () { return navigator.serviceWorker.register('firebase-messaging-sw.js'); })
+    .then(function (reg) {
+      if (!firebase.apps.length) firebase.initializeApp(FIREBASE);
+      var m = firebase.messaging();
+      // con la app abierta, el aviso sale como mensaje en pantalla y la vista se actualiza
+      m.onMessage(function (p) { var n = p.notification || {}; aviso((n.title || 'Aviso') + ': ' + (n.body || '')); refrescar(true); });
+      return {m: m, reg: reg};
+    });
+  firebaseListo.p.catch(function () { firebaseListo.p = null; });
+  return firebaseListo.p;
+}
+function registrarToken(silencioso) {
+  return firebaseListo().then(function (f) { return f.m.getToken({vapidKey: VAPID, serviceWorkerRegistration: f.reg}); }).then(function (tok) {
+    if (!tok) throw new Error('sin token');
+    var a = avisoGuardado();
+    if (a && a.token === tok && a.rol === S.sesion.rol) return;            // ya estaba registrado
+    return api('suscribir', S.sesion, {token: tok, equipo: (esIphone() ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'Computador')})
+      .then(function (msg) { try { localStorage.setItem('bodega_aviso', JSON.stringify({token: tok, rol: S.sesion.rol})); } catch (e) {} if (!silencioso) aviso(msg); pintar(); });
+  });
+}
+function activarAvisos() {
+  if (esIphone() && !instalada()) return aviso('En iPhone: toque Compartir > Agregar a inicio, y abra la app desde el ícono. Ahí active los avisos.', true);
+  if (!('serviceWorker' in navigator) || !window.Notification || !('PushManager' in window))
+    return aviso('Este navegador no recibe avisos. Use Chrome en Android o computador, o el ícono de inicio en iPhone (iOS 16.4 o más).', true);
+  Notification.requestPermission().then(function (p) {      // se pide dentro del toque: así lo exige el iPhone
+    if (p !== 'granted') return aviso('Los avisos quedaron bloqueados. Actívelos en los ajustes del navegador para esta app.', true);
+    cargando(true, 'Activando avisos…');
+    registrarToken(false).then(function () { cargando(false); }, function () { cargando(false); aviso('No se pudo activar los avisos. Revise internet y vuelva a intentar.', true); });
+  });
+}
 function errorTxt(e) { return String(e && e.message || e).replace(/^Error:\s*/, '').replace(/^Exception:\s*/, ''); }
 function cargando(on, txt) { var c = $('cargando'); c.textContent = txt || 'Guardando…'; c.style.display = on ? 'grid' : 'none'; }
 function mat(c) { return (S.d.materiales.filter(function (m) { return m.codigo === c; })[0]) || {codigo: c, descripcion: c, unidad: 'u'}; }
@@ -224,24 +272,34 @@ function pintarLogin(rolSel) {
   };
   $('clave').onkeydown = function (e) { if (e.key === 'Enter') $('entrar').click(); };
 }
-function salir() { try { localStorage.removeItem('bodega_sesion'); } catch (e) {} S.sesion = null; S.d = null; pintarLogin(); }
+function salir() {
+  var a = avisoGuardado();      // el celular deja de recibir los avisos de esta área
+  if (a && S.sesion) api('desuscribir', S.sesion, {token: a.token}).then(function () {}, function () {});
+  try { localStorage.removeItem('bodega_aviso'); localStorage.removeItem('bodega_sesion'); } catch (e) {} S.sesion = null; S.d = null; pintarLogin(); }
 
 function recargar(inicio) {
   cargando(true, 'Cargando…');
   return api('datos', S.sesion).then(function (d) {
     S.d = d; cargando(false);
     if (inicio || !S.vista) S.vista = VISTAS[d.rol][0][0];
+    // si se abrió desde un aviso (link con ?ot=), Bodega queda en esa OT
+    var q = inicio && location.search.match(/[?&]ot=(\d+)/), o = q && ot(q[1]);
+    if (o && d.rol === 'Bodega') { S.otSel = o.ot; S.vista = o.estado === 'Cerrada' ? 'excedente' : 'entrega'; }
     pintar();
+    if (inicio && avisosActivos()) registrarToken(true).then(function () {}, function () {});   // renueva el registro si Firebase cambió el token
   }, function (e) { cargando(false); aviso(errorTxt(e), true); if (/Clave|Rol/.test(errorTxt(e))) salir(); });
 }
 
 function pintar() {
   var rol = S.d.rol, v = VISTAS[rol], tit = v.filter(function (x) { return x[0] === S.vista; })[0][1];
   $('app').innerHTML = '<div class="bar"><div><small>' + esc(rol) + (S.otSel && /entrega|excedente/.test(S.vista) ? ' · OT ' + esc(S.otSel) : '') +
-    '</small><b>' + esc(tit) + '</b></div><button class="salir" id="salir">Salir</button></div>' +
+    '</small><b>' + esc(tit) + '</b></div><div class="btns">' +
+    (avisosPosibles() && !avisosActivos() ? '<button class="salir" id="avisos">🔔 Activar avisos</button>' : '') +
+    '<button class="salir" id="salir">Salir</button></div></div>' +
     '<nav class="tabs">' + v.map(function (x) { return '<button data-v="' + x[0] + '" class="' + (x[0] === S.vista ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</nav>' +
     '<main id="main"></main>';
   $('salir').onclick = salir;
+  if ($('avisos')) $('avisos').onclick = activarAvisos;
   Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
     b.onclick = function () { S.vista = b.getAttribute('data-v'); pintar(); window.scrollTo(0, 0); refrescar(true); };   // al cambiar de pestaña trae lo último
   });
