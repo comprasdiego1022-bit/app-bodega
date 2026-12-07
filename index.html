@@ -72,6 +72,15 @@ input.in:focus,select.in:focus{border-color:var(--verde2);background:var(--card)
 .kpi .v{font-size:28px;font-weight:800;margin-top:4px}
 .kpi .l{font-size:12px;color:var(--tx2)}
 .kpi.alerta{background:rgba(210,80,58,.12)} .kpi.alerta .v{color:var(--rojo)}
+button.kpi{border:2px solid transparent;text-align:left;cursor:pointer;font:inherit;color:inherit;width:100%}
+button.kpi:hover{border-color:var(--linea)} button.kpi.sel{border-color:var(--verde2)}
+.kpi .ver{font-size:11px;color:var(--verde2);margin-top:6px;font-weight:600}
+.det{margin-top:16px;border:1px solid var(--linea);border-radius:14px;padding:14px}
+.det h4{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--tx2);margin-bottom:8px}
+.filtros{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.filtros select{width:auto;min-width:140px}
+tr.clic{cursor:pointer}tr.clic:hover td{background:var(--suave)}tr.abierta td{background:var(--suave)}
+tr.desg td{background:var(--suave);padding:6px 6px 14px}tr.desg table{font-size:12px;background:var(--card);border-radius:10px}
+.barra.clic{cursor:pointer}.barra.clic:hover span{text-decoration:underline}
 .sec{margin-top:22px}
 .sec h4{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--tx2);margin-bottom:10px}
 .tw{overflow-x:auto}
@@ -406,19 +415,38 @@ function vEntrega() {
       h += '<label>' + esc(corto(l.descripcion)) + '</label>' + (l.unidad === 'kg' ? campoKg('e' + i) : campoU('e' + i)) +
         '<div class="ayuda">Receta ' + cant(l.receta_ot, l.unidad) + (l.entregado ? ' · ya entregado ' + cant(l.entregado, l.unidad) : '') + '</div>';
     });
+    // molienda: pregunta Sí / No; con Sí elige tipo y kilos (kg / g). Puede sumar otra molienda si la OT usa dos colores.
     var mols = S.d.materiales.filter(function (m) { return m.tipo === 'Molienda'; });
-    h += '<label>Molienda usada (opcional)</label><select class="in" id="eMol">' + opciones(mols.map(function (m) { return [m.codigo, corto(m.descripcion) + ' · stock ' + f(m.stock, 1) + ' kg']; }), '', 'Sin molienda') + '</select>' + campoKg('eMolC') +
-      '<div class="total" id="eTot">Escriba lo que entregó realmente. Si no entrega un material, deje el campo vacío.</div>' +
+    if (S._molOT !== o.ot) { S._molOT = o.ot; S._molSi = false; S._molN = 1; }
+    h += '<label>¿Entrega molienda?</label><div class="seg"><button type="button" id="mNo" class="' + (S._molSi ? '' : 'on') + '">No</button><button type="button" id="mSi" class="' + (S._molSi ? 'on' : '') + '">Sí</button></div>';
+    if (S._molSi) {
+      for (var j = 0; j < S._molN; j++) h += '<label>Molienda ' + (S._molN > 1 ? j + 1 : '') + '</label><select class="in" id="eMol' + j + '">' + opciones(mols.map(function (m) { return [m.codigo, corto(m.descripcion) + ' · stock ' + f(m.stock, 1) + ' kg']; }), '', 'Elegir molienda…') + '</select>' + campoKg('eMolC' + j);
+      if (S._molN < 4) h += '<button type="button" class="btn" id="mMas" style="background:var(--suave);color:var(--verde2)">+ Otra molienda</button>';
+    }
+    h += '<div class="total" id="eTot">Escriba lo que entregó realmente. Si no entrega un material, deje el campo vacío.</div>' +
       '<button class="btn" id="eGo">Guardar entrega</button>';
     S._lin = lin;
   } else h += '<div class="vacio">Elija la OT que va a entregar.</div>';
   $('main').innerHTML = h + '</div>';
   $('selOT').onchange = function () { S.otSel = this.value; pintar(); };
   if (!o) return;
+  function molHtml() { return S._molSi ? Array.apply(null, Array(S._molN)).map(function (_, j) { return {material: $('eMol' + j).value, cantidad: leerKg('eMolC' + j)}; }) : []; }
+  // guarda lo escrito antes de repintar (Sí / No / + Otra molienda no borran los datos)
+  function repintar(fn) {
+    var v = {}; Array.prototype.forEach.call(document.querySelectorAll('main input.in, main select.in'), function (i) { v[i.id] = i.value; });
+    var u = {}; Array.prototype.forEach.call(document.querySelectorAll('main .kg[data-u]'), function (b) { u[b.id] = b.getAttribute('data-u'); });
+    fn(); pintar();
+    Object.keys(v).forEach(function (k) { if ($(k) && k !== 'selOT') $(k).value = v[k]; });
+    Object.keys(u).forEach(function (k) { var b = $(k) && $(k).querySelector('.ug button[data-u="' + u[k] + '"]'); if (b) b.click(); });
+    total();
+  }
+  $('mNo').onclick = function () { repintar(function () { S._molSi = false; }); };
+  $('mSi').onclick = function () { repintar(function () { S._molSi = true; }); };
+  if ($('mMas')) $('mMas').onclick = function () { repintar(function () { S._molN++; }); };
   function total() {
     var kg = 0, rec = 0;
     S._lin.forEach(function (l, i) { if (l.unidad === 'kg') { kg += leerKg('e' + i) || 0; rec += l.receta_ot; } });
-    kg += leerKg('eMolC') || 0;
+    molHtml().forEach(function (m) { kg += m.cantidad || 0; });
     $('eTot').innerHTML = 'Total entregado: <b>' + f(kg, 2) + ' kg</b> · receta pide ' + f(rec, 2) + ' kg<br>Fecha y hora: se guardan solas.';
   }
   Array.prototype.forEach.call(document.querySelectorAll('main input'), function (i) { i.oninput = total; });
@@ -431,17 +459,27 @@ function vEntrega() {
       lineas.push({material: l.material, cantidad: c});
       chk.push({nombre: corto(l.descripcion), dato: c + l.entregado, receta: l.receta_ot, txt: cant(c, l.unidad), txtRec: cant(l.receta_ot, l.unidad)});
     });
-    var mol = {material: $('eMol').value, cantidad: leerKg('eMolC')};
-    if (mol.cantidad > 0 && !mol.material) return aviso('Elija qué molienda usó.', true);
-    if (!lineas.length && !(mol.cantidad > 0)) return aviso('Escriba al menos una cantidad.', true);
+    var mols = molHtml();
+    if (mols.some(function (m) { return m.cantidad > 0 && !m.material; })) return aviso('Elija qué molienda usó.', true);
+    if (S._molSi && !mols.some(function (m) { return m.cantidad > 0; })) return aviso('Escriba los kilos de molienda, o marque No.', true);
+    mols = mols.filter(function (m) { return m.cantidad > 0; });
+    // misma molienda dos veces: se suma en una sola
+    var mj = {}; mols.forEach(function (m) { mj[m.material] = (mj[m.material] || 0) + m.cantidad; });
+    mols = Object.keys(mj).map(function (k) { return {material: k, cantidad: mj[k]}; });
+    if (!lineas.length && !mols.length) return aviso('Escriba al menos una cantidad.', true);
     // stock insuficiente: avisa, pero deja guardar (el material salió igual; el stock se corrige con un Conteo)
-    var pide = lineas.slice(); if (mol.cantidad > 0) pide.push(mol);
+    var pide = lineas.concat(mols);
     var cortos = pide.filter(function (l) { var m = mat(l.material); return m && l.cantidad > m.stock + 1e-9; });
     if (cortos.length && !confirm('La app tiene menos stock que lo que va a entregar:\n\n' + cortos.map(function (l) { var m = mat(l.material);
         return corto(m.descripcion) + ': entrega ' + cant(l.cantidad, m.unidad) + ', stock ' + cant(m.stock, m.unidad); }).join('\n') +
         '\n\nSi el material salió igual, guarde y después haga un Conteo en Inventario. ¿Guardar?')) return;
     if (!seguro(chk)) return;
-    guardar('entrega', {ot: o.ot, lineas: lineas, molienda: mol});
+    // el servidor recibe una molienda por registro: la primera va con la entrega y cada molienda extra como otro registro de la misma OT
+    if (mols.length <= 1) return guardar('entrega', {ot: o.ot, lineas: lineas, molienda: mols[0] || {}}, function () { S._molOT = ''; });
+    cargando(true);
+    mols.reduce(function (p, m, j) { return p.then(function () { return api('entrega', S.sesion, {ot: o.ot, lineas: j ? [] : lineas, molienda: m}); }); }, Promise.resolve())
+      .then(function () { S._molOT = ''; aviso('Entrega de la OT ' + o.ot + ' guardada con ' + mols.length + ' moliendas. El stock bajó solo.'); return recargar(); },
+            function (e) { cargando(false); aviso(errorTxt(e) + ' Revise el Historial antes de repetir.', true); recargar(); });
   };
 }
 
@@ -569,29 +607,116 @@ function vTablero() {
     (ks.length > 1 ? '<select class="in" id="tMes" style="width:auto">' + opciones(ks.map(function (k) { return [k, nomMes(k)]; }), S.mes) + '</select>' : '') + '</div>';
   if (!m) { $('main').innerHTML = h + '<div class="vacio" style="margin-top:16px">Todavía no hay OT cerradas con entrega registrada.</div></div>' + alertasHtml(t); return; }
   var dif = m.kg_consumo - m.kg_receta, br = m.kg_receta ? m.kg_consumo / m.kg_receta - 1 : 0;
-  h += '<div class="kpis"><div class="kpi' + (br > u ? ' alerta' : '') + '"><div class="l">Kg sobre la receta en el mes</div><div class="v">' + (dif > 0 ? '+' : '') + f(dif, 0) + ' kg</div></div>' +
-    '<div class="kpi"><div class="l">Brecha total</div><div class="v">' + pct(br) + '</div></div>' +
-    '<div class="kpi"><div class="l">Molienda reutilizada</div><div class="v">' + f(m.molienda, 0) + ' kg</div></div>' +
-    '<div class="kpi"><div class="l">OT cerradas</div><div class="v">' + m.cerradas + '</div></div></div>';
+  function kpi(k, cls, l, v) { return '<button type="button" class="kpi' + cls + (S.det === k ? ' sel' : '') + '" data-k="' + k + '"><div class="l">' + l + '</div><div class="v">' + v + '</div><div class="ver">' + (S.det === k ? 'Ocultar detalle ▲' : 'Ver detalle ▼') + '</div></button>'; }
+  h += '<div class="kpis">' + kpi('kg', br > u ? ' alerta' : '', 'Kg sobre la receta en el mes', (dif > 0 ? '+' : '') + f(dif, 0) + ' kg') +
+    kpi('brecha', '', 'Brecha total', pct(br)) + kpi('mol', '', 'Molienda reutilizada', f(m.molienda, 0) + ' kg') + kpi('ots', '', 'OT cerradas', m.cerradas) + '</div>';
+  if (S.det) h += detalleHtml(otsDelMes(S.mes), u);
   h += alertasHtml(t, true);
   h += '<div class="sec"><h4>Productos según brecha</h4><div class="tw"><table><tr><th>Producto</th><th class="n">OT</th><th class="n">g/pieza real</th><th class="n">Receta</th><th class="n">Brecha</th><th></th></tr>' +
     m.productos.map(function (p) {
-      return '<tr><td>' + esc(corto(p.descripcion)) + '</td><td class="n">' + p.ots + '</td><td class="n">' + f(p.g_real, p.g_real < 100 ? 1 : 0) + '</td><td class="n">' + f(p.g_rec, p.g_rec < 100 ? 1 : 0) + '</td><td class="n">' + pct(p.brecha) + '</td><td>' +
+      return '<tr class="clic" data-prod="' + esc(p.producto) + '"><td>' + esc(corto(p.descripcion)) + '</td><td class="n">' + p.ots + '</td><td class="n">' + f(p.g_real, p.g_real < 100 ? 1 : 0) + '</td><td class="n">' + f(p.g_rec, p.g_rec < 100 ? 1 : 0) + '</td><td class="n">' + pct(p.brecha) + '</td><td>' +
         (p.brecha > u ? '<span class="chip c-rojo">Revisión técnica</span>' : '<span class="chip c-ok">Sin diferencia</span>') + '</td></tr>';
-    }).join('') + '</table></div></div>';
+    }).join('') + '</table></div><div class="ayuda" style="margin-top:6px">Toque un producto o una máquina para ver sus OT.</div></div>';
   var mx = Math.max.apply(null, m.maquinas.map(function (x) { return Math.abs(x.brecha); }).concat([0.0001]));
-  h += '<div class="sec"><h4>Brecha según la máquina</h4>' + m.maquinas.map(function (x) {
-    return '<div class="barra"><span>' + esc(x.maquina) + '</span><div class="p"><i style="width:' + Math.max(3, Math.abs(x.brecha) / mx * 100).toFixed(0) + '%;background:' + colorBrecha(x.brecha, u) + '"></i></div><b>' + pct(x.brecha).replace(',0%', '%') + '</b></div>';
+  h += '<div class="sec"><h4>Brecha por máquina</h4>' + m.maquinas.map(function (x) {
+    return '<div class="barra clic" data-maq="' + esc(x.maquina) + '"><span>' + esc(x.maquina) + '</span><div class="p"><i style="width:' + Math.max(3, Math.abs(x.brecha) / mx * 100).toFixed(0) + '%;background:' + colorBrecha(x.brecha, u) + '"></i></div><b>' + pct(x.brecha).replace(',0%', '%') + '</b></div>';
   }).join('') + '</div>';
   if (m.molienda_color.length) {
     var mm = Math.max.apply(null, m.molienda_color.map(function (x) { return x.kg; }));
     h += '<div class="sec"><h4>Molienda reutilizada por color</h4>' + m.molienda_color.map(function (x) {
       var col = /AMARILL/i.test(x.material) ? '#d89416' : /VERDE/i.test(x.material) ? '#2f9a68' : /AZUL/i.test(x.material) ? '#3b7dd8' : /BLANC/i.test(x.material) ? '#9aa8a0' : '#6b7c73';
-      return '<div class="barra"><span>' + esc(corto(x.material).replace(/^MOLIENDA\s*/i, '')) + '</span><div class="p"><i style="width:' + (x.kg / mm * 100).toFixed(0) + '%;background:' + col + '"></i></div><b>' + f(x.kg, 0) + ' kg</b></div>';
+      return '<div class="barra"><span>' + esc(corto(x.material).replace(/^MOLIENDA\s*/i, '')) + '</span><div class="p"><i style="width:' + (x.kg / mm * 100).toFixed(0) + '%;background:' + col + '"></i></div><b>' + f(x.kg, x.kg < 10 ? 1 : 0) + ' kg</b></div>';
     }).join('') + '</div>';
   }
   $('main').innerHTML = h + '</div>';
-  if ($('tMes')) $('tMes').onchange = function () { S.mes = this.value; pintar(); };
+  if ($('tMes')) $('tMes').onchange = function () { S.mes = this.value; S.otDet = ''; pintar(); };
+  enlazarTablero();
+}
+
+/* ===== detalle de los indicadores del Tablero (Gerencia y Planificación) =====
+ * Cada indicador se abre y muestra las OT del mes que lo forman, con filtros por máquina, producto y color de molienda.
+ * Al tocar una OT se ve de dónde sale su consumo, material por material. Usa los datos que la pantalla ya tiene. */
+var MES_CL = new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Santiago', year: 'numeric', month: '2-digit'});
+var DIA_CL = new Intl.DateTimeFormat('es-CL', {timeZone: 'America/Santiago', day: '2-digit', month: '2-digit'});
+function fechaCierre(o) { var d = new Date(o.cierre && o.cierre.fecha); return isNaN(d) ? null : d; }
+function otsDelMes(k) {
+  return S.d.ots.filter(function (o) { var d = fechaCierre(o); return o.cierre && o.brecha !== null && o.brecha !== undefined && d && MES_CL.format(d).slice(0, 7) === k; });
+}
+function colorMol(t) { return corto(t).replace(/^MOLIENDA\s*/i, '') || t; }
+var DET_TIT = {kg: 'Kg sobre la receta, por OT', brecha: 'Brecha de cada OT', mol: 'Molienda reutilizada, por OT', ots: 'OT cerradas en el mes'};
+function detalleHtml(L, u) {
+  var F = S.filtro = S.filtro || {maq: '', prod: '', col: ''};
+  var maqs = {}, prods = {}, cols = {};
+  L.forEach(function (o) { maqs[o.maquina] = 1; prods[o.producto] = corto(o.descripcion); o.lineas.forEach(function (l) { if (l.molienda > 0) cols[l.material] = colorMol(l.descripcion); }); });
+  var h = '<div class="det" id="det"><h4>' + DET_TIT[S.det] + '</h4><div class="filtros">' +
+    '<select class="in" id="fMaq">' + opciones(Object.keys(maqs).sort().map(function (x) { return [x, x]; }), F.maq, 'Todas las máquinas') + '</select>' +
+    '<select class="in" id="fProd">' + opciones(Object.keys(prods).map(function (x) { return [x, prods[x]]; }).sort(function (a, b) { return a[1].localeCompare(b[1]); }), F.prod, 'Todos los productos') + '</select>' +
+    (S.det === 'mol' ? '<select class="in" id="fCol">' + opciones(Object.keys(cols).map(function (x) { return [x, cols[x]]; }), F.col, 'Todos los colores') + '</select>' : '') + '</div>';
+  L = L.filter(function (o) { return (!F.maq || o.maquina === F.maq) && (!F.prod || o.producto === F.prod); });
+  var filas = [], tot = {};
+  if (S.det === 'mol') {
+    L.forEach(function (o) { o.lineas.forEach(function (l) { if (l.molienda > 0 && (!F.col || l.material === F.col)) filas.push({o: o, l: l}); }); });
+    filas.sort(function (a, b) { return b.l.molienda - a.l.molienda; });
+  } else {
+    filas = L.map(function (o) { return {o: o}; });
+    var orden = {kg: function (o) { return o.kg_consumo - o.kg_receta; }, brecha: function (o) { return o.brecha; }, ots: function (o) { return fechaCierre(o).getTime(); }}[S.det];
+    filas.sort(function (a, b) { return orden(b.o) - orden(a.o); });
+  }
+  if (!filas.length) return h + '<div class="vacio">No hay OT con esos filtros.</div></div>';
+  var cab = {kg: ['OT', 'Producto', 'Máquina', 'Receta', 'Consumo', 'Diferencia'], brecha: ['OT', 'Producto', 'Máquina', 'Buenas', 'Brecha', ''],
+             mol: ['OT', 'Producto', 'Máquina', 'Color', 'Molienda'], ots: ['OT', 'Cierre', 'Producto', 'Máquina', 'Buenas', 'Merma', 'Brecha']}[S.det];
+  var num = {Receta: 1, Consumo: 1, Diferencia: 1, Buenas: 1, Brecha: 1, Molienda: 1, Merma: 1};
+  h += '<div class="tw"><table><tr>' + cab.map(function (c) { return '<th' + (num[c] ? ' class="n"' : '') + '>' + c + '</th>'; }).join('') + '</tr>';
+  var sR = 0, sC = 0, sM = 0, sB = 0, sMe = 0;
+  filas.forEach(function (x) {
+    var o = x.o, c = [esc(o.ot)], d = o.kg_consumo - o.kg_receta;
+    if (S.det === 'kg') { c.push(esc(corto(o.descripcion)), esc(o.maquina), n(f(o.kg_receta, 1) + ' kg'), n(f(o.kg_consumo, 1) + ' kg'), '<td class="n" style="color:' + (d > 0 ? 'var(--rojo)' : 'var(--ok)') + '">' + (d > 0 ? '+' : '') + f(d, 1) + ' kg</td>'); sR += o.kg_receta; sC += o.kg_consumo; }
+    if (S.det === 'brecha') { c.push(esc(corto(o.descripcion)), esc(o.maquina), n(f(o.cierre.buenas, 0)), n(pct(o.brecha)), o.brecha > u ? '<span class="chip c-rojo">Sobre ' + Math.round(u * 100) + '%</span>' : '<span class="chip c-ok">Bien</span>'); sR += o.kg_receta; sC += o.kg_consumo; sB += o.cierre.buenas; }
+    if (S.det === 'mol') { c.push(esc(corto(o.descripcion)), esc(o.maquina), esc(colorMol(x.l.descripcion)), n(f(x.l.molienda, 1) + ' kg')); sM += x.l.molienda; }
+    if (S.det === 'ots') { c.push(DIA_CL.format(fechaCierre(o)), esc(corto(o.descripcion)), esc(o.maquina), n(f(o.cierre.buenas, 0)), n(f(o.cierre.merma, 0)), n(pct(o.brecha))); sR += o.kg_receta; sC += o.kg_consumo; sB += o.cierre.buenas; sMe += o.cierre.merma; }
+    var abierta = S.otDet === o.ot;
+    h += '<tr class="clic' + (abierta ? ' abierta' : '') + '" data-ot="' + esc(o.ot) + '">' + c.map(function (v) { return /^<td/.test(v) ? v : '<td>' + v + '</td>'; }).join('') + '</tr>';
+    if (abierta) h += '<tr class="desg"><td colspan="' + cab.length + '">' + desglose(o) + '</td></tr>';
+  });
+  var b = sR ? sC / sR - 1 : 0, nOT = {}; filas.forEach(function (x) { nOT[x.o.ot] = 1; }); var k = Object.keys(nOT).length;
+  var tot = {kg: ['<b>Total · ' + k + ' OT</b>', '', '', nb(f(sR, 1) + ' kg'), nb(f(sC, 1) + ' kg'), nb((sC - sR > 0 ? '+' : '') + f(sC - sR, 1) + ' kg')],
+             brecha: ['<b>Total · ' + k + ' OT</b>', '', '', nb(f(sB, 0)), nb(pct(b)), ''],
+             mol: ['<b>Total · ' + k + ' OT</b>', '', '', '', nb(f(sM, 1) + ' kg')],
+             ots: ['<b>Total · ' + k + ' OT</b>', '', '', '', nb(f(sB, 0)), nb(f(sMe, 0)), nb(pct(b))]}[S.det];
+  h += '<tr>' + tot.map(function (v) { return /^<td/.test(v) ? v : '<td>' + v + '</td>'; }).join('') + '</tr></table></div>' +
+    '<div class="ayuda" style="margin-top:8px">Toque una OT para ver de dónde sale su consumo.</div></div>';
+  return h;
+  function n(v) { return '<td class="n">' + v + '</td>'; }
+  function nb(v) { return '<td class="n"><b>' + v + '</b></td>'; }
+}
+/* de dónde sale el consumo de una OT: entregado + molienda + recibido − devuelto − pasa a otra OT */
+function desglose(o) {
+  var L = o.lineas.filter(function (l) { return l.receta || l.entregado || l.molienda || l.recibido || l.devuelto || l.pasa; });
+  var c = function (v, u) { return v ? cant(v, u) : '·'; };
+  return '<div style="font-size:12px;margin:4px 0 6px"><b>OT ' + esc(o.ot) + '</b> · ' + esc(corto(o.descripcion)) + ' · ' + esc(o.maquina) +
+    ' · programadas ' + f(o.cantidad, 0) + ' u · buenas ' + f(o.cierre ? o.cierre.buenas : 0, 0) + ' u' + (o.foto ? ' · <a href="' + esc(o.foto) + '" target="_blank" rel="noopener">Ver OT</a>' : '') + '</div>' +
+    '<div class="tw"><table><tr><th>Material</th><th class="n">Receta</th><th class="n">Entregado</th><th class="n">Molienda</th><th class="n">Recibido</th><th class="n">Devuelto</th><th class="n">Pasa a otra OT</th><th class="n">Consumo</th><th class="n">Brecha</th></tr>' +
+    L.map(function (l) {
+      var b = l.receta > 0 && l.consumo ? l.consumo / l.receta - 1 : null;
+      return '<tr><td>' + esc(corto(l.descripcion)) + '</td><td class="n">' + c(l.receta, l.unidad) + '</td><td class="n">' + c(l.entregado, l.unidad) + '</td><td class="n">' + c(l.molienda, l.unidad) +
+        '</td><td class="n">' + c(l.recibido, l.unidad) + '</td><td class="n">' + c(l.devuelto, l.unidad) + '</td><td class="n">' + c(l.pasa, l.unidad) + '</td><td class="n"><b>' + c(l.consumo, l.unidad) +
+        '</b></td><td class="n">' + (b === null ? '·' : pct(b)) + '</td></tr>';
+    }).join('') + '</table></div><div class="ayuda" style="margin-top:6px">Consumo = entregado + molienda + recibido de otra OT − devuelto a bodega − pasa a otra OT. Receta = receta por pieza × piezas buenas.</div>';
+}
+function enlazarTablero() {
+  var y = function (fn) { return function () { var s = window.scrollY; fn.apply(this, arguments); pintar(); window.scrollTo(0, s); }; };
+  Array.prototype.forEach.call(document.querySelectorAll('button.kpi[data-k]'), function (b) {
+    b.onclick = y(function () { var k = b.getAttribute('data-k'); S.det = S.det === k ? '' : k; S.otDet = ''; });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('#det tr.clic[data-ot]'), function (r) {
+    r.onclick = y(function (e) { if (e && e.target.tagName === 'A') return; var k = r.getAttribute('data-ot'); S.otDet = S.otDet === k ? '' : k; });
+  });
+  [['fMaq', 'maq'], ['fProd', 'prod'], ['fCol', 'col']].forEach(function (p) { if ($(p[0])) $(p[0]).onchange = y(function () { S.filtro[p[1]] = this.value; S.otDet = ''; }); });
+  // atajos: tocar un producto o una máquina abre la brecha de sus OT ya filtrada
+  function ir(campo, v) { S.det = S.det && S.det !== 'mol' ? S.det : 'brecha'; S.filtro = {maq: '', prod: '', col: ''}; S.filtro[campo] = v; S.otDet = '';
+    pintar(); var d = $('det'); if (d) d.scrollIntoView({behavior: 'smooth', block: 'start'}); }
+  Array.prototype.forEach.call(document.querySelectorAll('tr.clic[data-prod]'), function (r) { r.onclick = function () { ir('prod', r.getAttribute('data-prod')); }; });
+  Array.prototype.forEach.call(document.querySelectorAll('.barra.clic[data-maq]'), function (r) { r.onclick = function () { ir('maq', r.getAttribute('data-maq')); }; });
 }
 function alertasHtml(t, dentro) {
   if (!t.alertas.length) return '';
