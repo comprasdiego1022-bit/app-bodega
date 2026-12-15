@@ -3,6 +3,8 @@
 <head>
 <base target="_top">
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://*.googleapis.com https://www.gstatic.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -60,6 +62,9 @@ input.in:focus,select.in:focus{border-color:var(--verde2);background:var(--card)
 .campo{position:relative}.campo input{padding-right:34px}
 .campo span{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--tx2);font-size:14px;pointer-events:none}
 .ayuda{font-size:12px;color:var(--tx2);margin-top:-6px}
+.pend{background:rgba(210,80,58,.07);border:1px solid rgba(210,80,58,.35);border-radius:12px;padding:10px;margin-bottom:12px;display:grid;gap:8px}
+.pend>b{color:var(--rojo);font-size:14px}
+.grupo{font-weight:800;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--verde2);margin-top:14px;border-bottom:1px solid var(--linea);padding-bottom:4px}
 .mv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px;padding:10px 0;border-bottom:1px solid var(--linea)}
 .mv .h{color:var(--tx2);font-variant-numeric:tabular-nums;font-size:12px}.mv .d{line-height:1.4}.mv .w{grid-column:2;color:var(--tx2);font-size:12px}
 .lista{display:flex;flex-direction:column;gap:10px}
@@ -162,7 +167,7 @@ var FIREBASE = {apiKey: 'AIzaSyDU4EdRSADsWGuG7oKCX95fmbMUWLuLd-k', authDomain: '
 var VAPID = 'BAf7JyPYfGQhmbJBiIXyldgz3I80awaXkT4mT__HPWEKbPZchK9bsdRWcTngVj4AqSN_dywKELrodBOCPrBT9ss';
 var FB_VER = '10.12.2';
 function avisoGuardado() { try { return JSON.parse(localStorage.getItem('bodega_aviso') || 'null'); } catch (e) { return null; } }
-function avisosPosibles() { return !!(FIREBASE.projectId && VAPID); }
+function avisosPosibles() { return !!(FIREBASE.projectId && VAPID) && !(window.google && google.script && google.script.run); }   // dentro de Google (link /exec) no hay avisos al celular
 function avisosActivos() { var a = avisoGuardado(); return !!(a && S.d && a.rol === S.d.rol && window.Notification && Notification.permission === 'granted'); }
 function esIphone() { return /iPhone|iPad|iPod/.test(navigator.userAgent); }
 function instalada() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
@@ -265,7 +270,7 @@ function camposOK() {
 function pintarLogin(rolSel) {
   $('app').innerHTML = '<div class="login"><h1>Bodega Masprot</h1><p>Control de material por OT. Elija su área y escriba la clave.</p>' +
     '<div class="roles">' + ROLES.map(function (r) { return '<button data-rol="' + r + '" class="' + (r === rolSel ? 'on' : '') + '">' + r + '</button>'; }).join('') + '</div>' +
-    '<label>Clave</label><input class="in" id="clave" type="password" inputmode="numeric" autocomplete="off">' +
+    '<label>Clave</label><input class="in" id="clave" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' +
     '<button class="btn" id="entrar">Entrar</button><p style="font-size:12px">La app guarda el área en este equipo. No guarda nombres de personas.</p></div>';
   Array.prototype.forEach.call(document.querySelectorAll('.roles button'), function (b) {
     b.onclick = function () { pintarLogin(b.getAttribute('data-rol')); $('clave').focus(); };
@@ -274,16 +279,61 @@ function pintarLogin(rolSel) {
     var s = {rol: rolSel, clave: $('clave').value};
     if (!s.rol) return aviso('Elija su área.', true);
     cargando(true, 'Entrando…');
-    api('entrar', s).then(function () {
-      S.sesion = s; try { localStorage.setItem('bodega_sesion', JSON.stringify(s)); } catch (e) {}
-      recargar(true);
+    // el servidor entrega una llave para este equipo: se guarda la llave, nunca la clave
+    api('entrar', s).then(function (r) {
+      if (r && r.debeCambiar) { cargando(false); return pintarCrearClave(s.rol, s.clave); }   // clave temporal: el área crea la suya
+      entrarCon(r);
     }, function (e) { cargando(false); aviso(errorTxt(e), true); });
   };
   $('clave').onkeydown = function (e) { if (e.key === 'Enter') $('entrar').click(); };
 }
+function entrarCon(r) {
+  S.sesion = {rol: r.rol, token: r.token};
+  try { localStorage.setItem('bodega_sesion', JSON.stringify(S.sesion)); } catch (e) {}
+  recargar(true);
+}
+var AYUDA_CLAVE = '<p style="font-size:13px">Use dos palabras y un número, fácil de recordar. Ejemplo: <b>Limón Tren 58</b>. ' +
+  'Mínimo 8 letras. No importan mayúsculas ni tildes. No use el nombre del área ni de la empresa.</p>';
+/* Primera entrada con la clave temporal: el área elige su propia clave. Nadie más la conoce. */
+function pintarCrearClave(rol, temporal) {
+  $('app').innerHTML = '<div class="login"><h1>Cree la clave de ' + esc(rol) + '</h1>' +
+    '<p>Es la primera vez que ' + esc(rol) + ' entra. Elija la clave que usará su área desde hoy.</p>' + AYUDA_CLAVE +
+    '<label>Clave nueva</label><input class="in" id="n1" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' +
+    '<label>Repita la clave nueva</label><input class="in" id="n2" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' +
+    '<button class="btn" id="crear">Guardar mi clave y entrar</button><button class="btn sec" id="volver">Volver</button></div>';
+  $('volver').onclick = function () { pintarLogin(rol); };
+  $('crear').onclick = function () {
+    var a = $('n1').value, b = $('n2').value;
+    if (a.trim().toLowerCase() !== b.trim().toLowerCase()) return aviso('Las dos claves no son iguales. Escríbalas de nuevo.', true);
+    cargando(true, 'Guardando…');
+    api('crearClave', {rol: rol, clave: temporal, nueva: a}).then(function (r) {
+      temporal = null; aviso('Clave guardada. Desde hoy ' + rol + ' entra con esa clave.'); entrarCon(r);
+    }, function (e) { cargando(false); aviso(errorTxt(e), true); });
+  };
+}
+/* Botón "🔑 Clave": el área cambia su clave cuando quiera. */
+function pintarCambiarClave() {
+  var rol = S.sesion.rol;
+  $('app').innerHTML = '<div class="login"><h1>Cambiar la clave de ' + esc(rol) + '</h1>' + AYUDA_CLAVE +
+    '<label>Clave actual</label><input class="in" id="c0" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' +
+    '<label>Clave nueva</label><input class="in" id="n1" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' +
+    '<label>Repita la clave nueva</label><input class="in" id="n2" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' +
+    '<button class="btn" id="cambiar">Cambiar clave</button><button class="btn sec" id="volver">Volver</button>' +
+    '<p style="font-size:12px">Los otros equipos de ' + esc(rol) + ' tendrán que entrar con la clave nueva.</p></div>';
+  $('volver').onclick = function () { pintar(); };
+  $('cambiar').onclick = function () {
+    var a = $('n1').value, b = $('n2').value;
+    if (a.trim().toLowerCase() !== b.trim().toLowerCase()) return aviso('Las dos claves nuevas no son iguales. Escríbalas de nuevo.', true);
+    cargando(true, 'Guardando…');
+    api('cambiarClave', S.sesion, {actual: $('c0').value, nueva: a}).then(function (r) {
+      aviso(r.msg); entrarCon(r);
+    }, function (e) { cargando(false); aviso(errorTxt(e), true); });
+  };
+}
 function salir() {
   var a = avisoGuardado();      // el celular deja de recibir los avisos de esta área
   if (a && S.sesion) api('desuscribir', S.sesion, {token: a.token}).then(function () {}, function () {});
+  if (S.sesion && S.sesion.token) api('salir', S.sesion).then(function () {}, function () {});     // la llave de este equipo deja de servir
   try { localStorage.removeItem('bodega_aviso'); localStorage.removeItem('bodega_sesion'); } catch (e) {} S.sesion = null; S.d = null; pintarLogin(); }
 
 function recargar(inicio) {
@@ -296,7 +346,7 @@ function recargar(inicio) {
     if (o && d.rol === 'Bodega') { S.otSel = o.ot; S.vista = o.estado === 'Cerrada' ? 'excedente' : 'entrega'; }
     pintar();
     if (inicio && avisosActivos()) registrarToken(true).then(function () {}, function () {});   // renueva el registro si Firebase cambió el token
-  }, function (e) { cargando(false); aviso(errorTxt(e), true); if (/Clave|Rol/.test(errorTxt(e))) salir(); });
+  }, function (e) { cargando(false); aviso(errorTxt(e), true); if (/Clave|Rol|Sesión/.test(errorTxt(e))) salir(); });
 }
 
 function pintar() {
@@ -304,10 +354,11 @@ function pintar() {
   $('app').innerHTML = '<div class="bar"><div><small>' + esc(rol) + (S.otSel && /entrega|excedente/.test(S.vista) ? ' · OT ' + esc(S.otSel) : '') +
     '</small><b>' + esc(tit) + '</b></div><div class="btns">' +
     (avisosPosibles() && !avisosActivos() ? '<button class="salir" id="avisos">🔔 Activar avisos</button>' : '') +
-    '<button class="salir" id="salir">Salir</button></div></div>' +
+    '<button class="salir" id="clave">🔑 Clave</button><button class="salir" id="salir">Salir</button></div></div>' +
     '<nav class="tabs">' + v.map(function (x) { return '<button data-v="' + x[0] + '" class="' + (x[0] === S.vista ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</nav>' +
     '<main id="main"></main>';
   $('salir').onclick = salir;
+  $('clave').onclick = pintarCambiarClave;
   if ($('avisos')) $('avisos').onclick = activarAvisos;
   Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
     b.onclick = function () { S.vista = b.getAttribute('data-v'); pintar(); window.scrollTo(0, 0); refrescar(true); };   // al cambiar de pestaña trae lo último
@@ -390,8 +441,13 @@ function achicar(file, cb) {
 
 /* ===== Bodega: OT por preparar ===== */
 function vPreparar() {
-  var L = otsAbiertas();
-  $('main').innerHTML = '<div class="form"><div class="lista">' + (L.length ? L.map(function (o) {
+  var L = otsAbiertas(), P = S.d.ots.filter(function (o) { return o.excedente_pendiente; });
+  // OT cerradas que esperan que Bodega anote lo que sobró (sin avisos al celular, esta lista es el aviso)
+  var pend = P.length ? '<div class="pend"><b>OT cerradas: anotar excedente (' + P.length + ')</b>' + P.map(function (o) {
+    return '<div class="ot" data-exc="' + esc(o.ot) + '"><div class="t"><span>' + esc(o.ot) + ' · ' + esc(corto(o.descripcion)) + '</span><span class="chip c-rojo">Anotar excedente</span></div>' +
+      '<div class="m">' + f(o.cierre.buenas, 0) + ' u buenas de ' + f(o.cantidad, 0) + ' programadas · ' + esc(o.maquina) + '<br>Toque aquí y anote lo que sobró, o "No sobró material".</div></div>';
+  }).join('') + '</div>' : '';
+  $('main').innerHTML = '<div class="form">' + pend + '<div class="lista">' + (L.length ? L.map(function (o) {
     var chip = o.estado === 'Por preparar' ? '<span class="chip c-amb">Preparar</span>' : '<span class="chip c-gris">En producción</span>';
     return '<div class="ot" data-ot="' + esc(o.ot) + '"><div class="t"><span>' + esc(o.ot) + ' · ' + esc(corto(o.descripcion)) + '</span>' + chip + '</div>' +
       '<div class="m">' + f(o.cantidad, 0) + ' u · ' + esc(o.maquina) + '<br>' + o.lineas.filter(function (l) { return l.receta_ot > 0; }).map(function (l) {
@@ -400,6 +456,9 @@ function vPreparar() {
   }).join('') : '<div class="vacio">No hay OT por preparar.</div>') + '</div></div>';
   Array.prototype.forEach.call(document.querySelectorAll('.ot[data-ot]'), function (el) {
     el.onclick = function (e) { if (e.target.tagName === 'A') return; S.otSel = el.getAttribute('data-ot'); S.vista = 'entrega'; pintar(); window.scrollTo(0, 0); };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.ot[data-exc]'), function (el) {
+    el.onclick = function () { S.otSel = el.getAttribute('data-exc'); S._dest = ''; S.vista = 'excedente'; pintar(); window.scrollTo(0, 0); };
   });
 }
 
@@ -491,17 +550,28 @@ function vExcedente() {
   if (o) {
     var lin = o.lineas.filter(function (l) { return l.entregado > 0 || l.recibido > 0; });
     S._dest = S._dest || '';
+    // con la OT cerrada, la app calcula cuánto podría sobrar según las unidades buenas (receta × buenas)
+    var porU = {}; (S.d.recetas[o.producto] || []).forEach(function (r) { porU[r.material] = r.por_unidad; });
+    var buenas = o.cierre ? o.cierre.buenas : null;
+    if (o.cierre) h += '<div class="total">OT cerrada: <b>' + f(buenas, 0) + ' u buenas</b> de ' + f(o.cantidad, 0) + ' programadas' +
+      (buenas < o.cantidad ? '. Faltaron ' + f(o.cantidad - buenas, 0) + ' u: debería sobrar material.' : '.') + '</div>';
+    else h += '<div class="total">La OT sigue abierta (' + f(o.cantidad, 0) + ' u programadas).</div>';
     h += '<label>¿Adónde va el excedente?</label><div class="seg"><button id="xB" class="' + (S._dest === '' ? 'on' : '') + '">Vuelve a bodega</button><button id="xO" class="' + (S._dest !== '' ? 'on' : '') + '">Pasa a otra OT</button></div>';
     // solo OT abiertas que usan alguno de estos materiales
     if (S._dest !== '') h += selectorOT(otsAbiertas().filter(function (x) { return x.ot !== o.ot && x.lineas.some(function (y) { return y.receta_ot > 0 && lin.some(function (l) { return l.material === y.material; }); }); }), S._dest === '*' ? '' : S._dest, 'xDest');
     h += '<label style="margin-top:6px">¿Cuánto sobró de cada material?</label>';
     lin.forEach(function (l, i) {
       h += '<label>' + esc(corto(l.descripcion)) + '</label>' + (l.unidad === 'kg' ? campoKg('x' + i) : campoU('x' + i)) +
-        '<div class="ayuda">Entregado ' + cant(l.entregado + l.recibido, l.unidad) + (l.devuelto + l.pasa ? ' · ya devuelto ' + cant(l.devuelto + l.pasa, l.unidad) : '') + '</div>';
+        '<div class="ayuda">Entregado ' + cant(l.entregado + l.recibido, l.unidad) + (l.devuelto + l.pasa ? ' · ya devuelto ' + cant(l.devuelto + l.pasa, l.unidad) : '') +
+        (function () { if (buenas === null || porU[l.material] === undefined) return '';
+          var sobra = l.entregado + l.recibido - l.devuelto - l.pasa - porU[l.material] * buenas;
+          return sobra > (l.unidad === 'kg' ? 0.005 : 0.5) ? '<br><b>Podría sobrar hasta ' + cant(l.unidad === 'kg' ? sobra : Math.floor(sobra), l.unidad) + '</b> (según ' + f(buenas, 0) + ' u buenas). Pese o cuente lo que sobró.' : '<br>Según las unidades buenas, no debería sobrar.'; })() +
+        '</div>';
     });
     var mols = S.d.materiales.filter(function (m) { return m.tipo === 'Molienda'; });
     h += '<label>Merma molida (opcional)</label><select class="in" id="xMol">' + opciones(mols.map(function (m) { return [m.codigo, corto(m.descripcion)]; }), '', 'Sin merma molida') + '</select>' + campoKg('xMolC') +
-      '<button class="btn" id="xGo">Guardar</button>';
+      '<button class="btn" id="xGo">Guardar</button>' +
+      (o.excedente_pendiente ? '<button class="btn sec" id="xNada">No sobró material</button>' : '');
     S._xlin = lin;
   } else h += '<div class="vacio">Elija una OT que ya tenga entrega.</div>';
   $('main').innerHTML = h + '</div>';
@@ -510,6 +580,10 @@ function vExcedente() {
   $('xB').onclick = function () { S._dest = ''; pintar(); };
   $('xO').onclick = function () { S._dest = '*'; pintar(); };
   if ($('xDest')) $('xDest').onchange = function () { S._dest = this.value || '*'; };
+  if ($('xNada')) $('xNada').onclick = function () {
+    if (!confirm('¿Confirma que no sobró material de la OT ' + o.ot + '?')) return;
+    guardar('excedente', {ot: o.ot, nada: true}, function () { S._dest = ''; S.vista = 'preparar'; });
+  };
   $('xGo').onclick = function () {
     if (!camposOK()) return;
     var dest = S._dest === '*' ? '' : S._dest;
@@ -532,8 +606,9 @@ function vInventario() {
   var ms = S.d.materiales.slice().sort(function (a, b) { return a.descripcion.localeCompare(b.descripcion); });
   var sel = '<select class="in" id="iMat">' + opciones(ms.map(function (m) { return [m.codigo, corto(m.descripcion) + ' (' + m.unidad + ')']; }), S._iMat || '', 'Elegir material…') + '</select>';
   var m = S._iMat ? mat(S._iMat) : null;
-  var h = '<div class="form"><div class="seg"><button id="iC" class="' + (S._inv === 'conteo' ? 'on' : '') + '">Conteo</button><button id="iI" class="' + (S._inv === 'ingreso' ? 'on' : '') + '">Ingreso de material</button></div>' +
-    '<label>Material</label>' + sel;
+  var h = '<div class="form"><div class="seg"><button id="iC" class="' + (S._inv === 'conteo' ? 'on' : '') + '">Conteo</button><button id="iI" class="' + (S._inv === 'ingreso' ? 'on' : '') + '">Ingreso de material</button><button id="iT" class="' + (S._inv === 'todo' ? 'on' : '') + '">Conteo de todo</button></div>';
+  if (S._inv === 'todo') return vConteoTodo(h);
+  h += '<label>Material</label>' + sel;
   if (S._inv === 'conteo') {
     h += m ? '<div class="total">La app calcula: <b>' + cant(m.stock, m.unidad) + '</b></div><label>Lo que contó usted</label>' + (m.unidad === 'kg' ? campoKg('iCont') : campoU('iCont')) +
       '<label>Motivo de la diferencia</label><select class="in" id="iMot">' + opciones([['Conteo mensual', 'Conteo mensual'], ['Inventario general', 'Inventario general'], ['Material dañado', 'Material dañado'], ['Error de registro', 'Error de registro'], ['Otro', 'Otro']], 'Conteo mensual') + '</select>' +
@@ -545,6 +620,7 @@ function vInventario() {
   $('main').innerHTML = h + '</div>';
   $('iC').onclick = function () { S._inv = 'conteo'; pintar(); };
   $('iI').onclick = function () { S._inv = 'ingreso'; pintar(); };
+  $('iT').onclick = function () { S._inv = 'todo'; pintar(); };
   $('iMat').onchange = function () { S._iMat = this.value; pintar(); };
   if (!m) return;
   if (S._inv === 'conteo') {
@@ -559,6 +635,36 @@ function vInventario() {
     if (!camposOK()) return;
     var c = leerCant('iIng', m.unidad); if (!(c > 0)) return aviso('Escriba la cantidad que ingresó.', true);
     guardar('ingreso', {material: m.codigo, cantidad: c, nota: $('iNota').value});
+  };
+}
+
+/* Conteo de todos los materiales en una sola pantalla (conteo inicial o inventario general).
+ * Los cuadros vacíos no se tocan: solo se guardan los materiales que Bodega contó. */
+function vConteoTodo(h) {
+  var tipos = {}; S.d.materiales.forEach(function (m) { (tipos[m.tipo || 'Otros'] = tipos[m.tipo || 'Otros'] || []).push(m); });
+  h += '<div class="total">Escriba lo que contó de cada material. Deje en blanco lo que no contó.</div>' +
+    '<label>Motivo</label><select class="in" id="tMot">' + opciones([['Conteo inicial', 'Conteo inicial'], ['Inventario general', 'Inventario general'], ['Conteo mensual', 'Conteo mensual']], S._tMot || 'Conteo inicial') + '</select>';
+  var lista = [];
+  Object.keys(tipos).sort().forEach(function (t) {
+    h += '<div class="grupo">' + esc(t) + '</div>';
+    tipos[t].sort(function (a, b) { return a.descripcion.localeCompare(b.descripcion); }).forEach(function (m) {
+      var id = 't' + lista.length; lista.push({m: m, id: id});
+      h += '<label>' + esc(corto(m.descripcion)) + ' <span class="ayuda">· la app calcula ' + cant(m.stock, m.unidad) + '</span></label>' + (m.unidad === 'kg' ? campoKg(id) : campoU(id));
+    });
+  });
+  h += '<div class="total" id="tRes">0 materiales escritos.</div><button class="btn" id="tGo">Guardar conteo</button>';
+  $('main').innerHTML = h + '</div>';
+  $('iC').onclick = function () { S._inv = 'conteo'; pintar(); };
+  $('iI').onclick = function () { S._inv = 'ingreso'; pintar(); };
+  $('iT').onclick = function () { S._inv = 'todo'; pintar(); };
+  $('tMot').onchange = function () { S._tMot = this.value; };
+  var escritos = function () { return lista.filter(function (x) { return hayDato(x.id, x.m.unidad); }); };
+  Array.prototype.forEach.call(document.querySelectorAll('main input'), function (i) { i.oninput = function () { $('tRes').textContent = escritos().length + ' materiales escritos.'; }; });
+  $('tGo').onclick = function () {
+    if (!camposOK()) return;
+    var E = escritos(); if (!E.length) return aviso('Escriba al menos un material contado.', true);
+    if (!confirm('¿Guardar el conteo de ' + E.length + ' materiales? La app ajusta el stock a lo que usted contó.')) return;
+    guardar('conteoMasivo', {motivo: $('tMot').value, lineas: E.map(function (x) { return {material: x.m.codigo, contado: leerCant(x.id, x.m.unidad)}; })});
   };
 }
 
@@ -762,7 +868,7 @@ function vMaterial() {
  * Solo repinta las pantallas de lectura, para no borrar un formulario a medio llenar. */
 var LECTURA = ['preparar', 'tablero', 'material', 'historial'];
 function refrescar(forzar) {
-  if (!S.sesion || !S.d || refrescar.va || document.visibilityState === 'hidden') return;
+  if (!S.sesion || !S.d || refrescar.va || document.visibilityState === 'hidden' || $('cambiar')) return;   // no tapa la pantalla de cambiar clave
   if ($('cargando') && $('cargando').style.display === 'grid') return;
   refrescar.va = true;
   api('datos', S.sesion).then(function (d) {
@@ -778,7 +884,13 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
 /* ===== arranque ===== */
 (function () {
   var s = null; try { s = JSON.parse(localStorage.getItem('bodega_sesion') || 'null'); } catch (e) {}
-  if (s && s.rol) { S.sesion = s; recargar(true); } else pintarLogin();
+  // equipos con la versión anterior guardaban la clave: se cambia por una llave y la clave se borra del equipo
+  if (s && s.rol && s.clave && !s.token) {
+    api('entrar', s).then(function (r) {
+      if (!r || !r.token) { try { localStorage.removeItem('bodega_sesion'); } catch (e) {} return pintarLogin(s.rol); }
+      entrarCon(r);
+    }, function () { try { localStorage.removeItem('bodega_sesion'); } catch (e) {} pintarLogin(); });
+  } else if (s && s.rol && s.token) { S.sesion = s; recargar(true); } else pintarLogin();
 })();
 </script>
 </body>
