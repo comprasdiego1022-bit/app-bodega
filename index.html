@@ -111,6 +111,23 @@ td.n,th.n{font-variant-numeric:tabular-nums;text-align:right}td.n{font-weight:60
 /* avisos */
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);max-width:92%;background:#14231b;color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;box-shadow:var(--sombra);z-index:50;display:none}
 .toast.err{background:var(--rojo)}
+.pw{position:relative}.pw .in{padding-right:52px}
+.ojo{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:20px;padding:8px 10px;cursor:pointer;opacity:.7}
+.roles button small{display:block;font-weight:600;font-size:11px;color:var(--oro);margin-top:3px}.roles button.on small{color:#fff}
+.meses{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;margin-top:10px}
+.meses button{border:1px solid var(--linea);background:var(--card);border-radius:20px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+.meses button.on{background:var(--verde2);border-color:var(--verde2);color:#fff}
+.barra.ancha{grid-template-columns:minmax(110px,40%) 1fr 62px}
+.barra .p{position:relative}.barra .p em{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--tx);opacity:.55}
+.cols{display:flex;align-items:flex-end;gap:10px;height:150px;padding:8px 4px 0;border-bottom:1px solid var(--linea);position:relative}
+.cols button{flex:1;max-width:90px;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;cursor:pointer;padding:0;font-size:12px}
+.cols button i{display:block;width:70%;border-radius:6px 6px 0 0;min-height:3px}
+.cols button b{font-size:13px;margin-bottom:4px}.cols button.on b{color:var(--verde2);text-decoration:underline}
+.cols .lim{position:absolute;left:0;right:0;border-top:2px dashed var(--rojo);opacity:.6}
+.cols-et{display:flex;gap:10px;padding:4px 4px 0}.cols-et span{flex:1;max-width:90px;text-align:center;font-size:12px;color:var(--tx2)}
+.leyenda{font-size:12px;color:var(--tx2);margin-top:6px}
+@media (max-width:640px){.solo-pc{display:none}}
+.buscar{position:relative;margin:12px 0 4px}.buscar .in{padding-left:40px}.buscar:before{content:'🔍';position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:16px}
 .cargando{position:fixed;inset:0;background:rgba(238,242,239,.6);display:none;place-items:center;z-index:40;font-weight:700;color:var(--verde2)}
 @media (max-width:640px){main{padding:14px}.barra{grid-template-columns:96px 1fr 56px}.panel{padding:16px}.kpi .v{font-size:24px}}
 </style>
@@ -269,8 +286,8 @@ function camposOK() {
 /* ===== entrada con rol y clave ===== */
 function pintarLogin(rolSel) {
   $('app').innerHTML = '<div class="login"><h1>Bodega Masprot</h1><p>Control de material por OT. Elija su área y escriba la clave.</p>' +
-    '<div class="roles">' + ROLES.map(function (r) { return '<button data-rol="' + r + '" class="' + (r === rolSel ? 'on' : '') + '">' + r + '</button>'; }).join('') + '</div>' +
-    '<label>Clave</label><input class="in" id="clave" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' +
+    '<div class="roles">' + ROLES.map(function (r) { return '<button data-rol="' + r + '" class="' + (r === rolSel ? 'on' : '') + '">' + r + (S.sinClave && S.sinClave.indexOf(r) >= 0 ? '<small>Crear clave</small>' : '') + '</button>'; }).join('') + '</div>' +
+    '<label>Clave</label>' + campoClave('clave') +
     '<button class="btn" id="entrar">Entrar</button><p style="font-size:12px">La app guarda el área en este equipo. No guarda nombres de personas.</p></div>';
   Array.prototype.forEach.call(document.querySelectorAll('.roles button'), function (b) {
     b.onclick = function () {
@@ -279,7 +296,7 @@ function pintarLogin(rolSel) {
       pintarLogin(r); $('clave').focus();
     };
   });
-  if (!S.sinClave) api('areasSinClave').then(function (L) { S.sinClave = L || []; }, function () { S.sinClave = []; });
+  if (!S.sinClave) api('areasSinClave').then(function (L) { S.sinClave = L || []; if (S.sinClave.length && $('entrar') && !$('clave').value) pintarLogin(rolSel); }, function () { S.sinClave = []; });
   $('entrar').onclick = function () {
     var s = {rol: rolSel, clave: $('clave').value};
     if (!s.rol) return aviso('Elija su área.', true);
@@ -293,6 +310,16 @@ function pintarLogin(rolSel) {
   };
   $('clave').onkeydown = function (e) { if (e.key === 'Enter') $('entrar').click(); };
 }
+/* campo de clave con ojo para ver lo que se escribe (como en cualquier app) */
+function campoClave(id) {
+  return '<div class="pw"><input class="in" id="' + id + '" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' +
+    '<button type="button" class="ojo" data-ojo="' + id + '" aria-label="Mostrar la clave">👁</button></div>';
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-ojo]'); if (!b) return;
+  var i = $(b.getAttribute('data-ojo')), ver = i.type === 'password';
+  i.type = ver ? 'text' : 'password'; b.textContent = ver ? '🙈' : '👁'; b.setAttribute('aria-label', ver ? 'Ocultar la clave' : 'Mostrar la clave'); i.focus();
+});
 function entrarCon(r) {
   S.sesion = {rol: r.rol, token: r.token};
   try { localStorage.setItem('bodega_sesion', JSON.stringify(S.sesion)); } catch (e) {}
@@ -304,8 +331,8 @@ var AYUDA_CLAVE = '<p style="font-size:13px">Use dos palabras y un número, fác
 function pintarCrearClave(rol, temporal) {
   $('app').innerHTML = '<div class="login"><h1>Cree la clave de ' + esc(rol) + '</h1>' +
     '<p>' + esc(rol) + ' aún no tiene clave. Elija la clave que usará su área desde hoy. Compártala solo con su área.</p>' + AYUDA_CLAVE +
-    '<label>Clave nueva</label><input class="in" id="n1" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' +
-    '<label>Repita la clave nueva</label><input class="in" id="n2" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' +
+    '<label>Clave nueva</label>' + campoClave('n1') + '' +
+    '<label>Repita la clave nueva</label>' + campoClave('n2') + '' +
     '<button class="btn" id="crear">Guardar mi clave y entrar</button><button class="btn sec" id="volver">Volver</button></div>';
   $('volver').onclick = function () { pintarLogin(rol); };
   $('crear').onclick = function () {
@@ -321,9 +348,9 @@ function pintarCrearClave(rol, temporal) {
 function pintarCambiarClave() {
   var rol = S.sesion.rol;
   $('app').innerHTML = '<div class="login"><h1>Cambiar la clave de ' + esc(rol) + '</h1>' + AYUDA_CLAVE +
-    '<label>Clave actual</label><input class="in" id="c0" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' +
-    '<label>Clave nueva</label><input class="in" id="n1" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' +
-    '<label>Repita la clave nueva</label><input class="in" id="n2" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' +
+    '<label>Clave actual</label>' + campoClave('c0') + '' +
+    '<label>Clave nueva</label>' + campoClave('n1') + '' +
+    '<label>Repita la clave nueva</label>' + campoClave('n2') + '' +
     '<button class="btn" id="cambiar">Cambiar clave</button><button class="btn sec" id="volver">Volver</button>' +
     '<p style="font-size:12px">Los otros equipos de ' + esc(rol) + ' tendrán que entrar con la clave nueva.</p></div>';
   $('volver').onclick = function () { pintar(); };
@@ -352,7 +379,11 @@ function recargar(inicio) {
     if (o && d.rol === 'Bodega') { S.otSel = o.ot; S.vista = o.estado === 'Cerrada' ? 'excedente' : 'entrega'; }
     pintar();
     if (inicio && avisosActivos()) registrarToken(true).then(function () {}, function () {});   // renueva el registro si Firebase cambió el token
-  }, function (e) { cargando(false); aviso(errorTxt(e), true); if (/Clave|Rol|Sesión/.test(errorTxt(e))) salir(); });
+  }, function (e) {
+    cargando(false); var t = errorTxt(e), rol = S.sesion && S.sesion.rol;
+    if (/no tiene clave|cree la clave/i.test(t) && rol) { salir(); S.sinClave = null; return pintarCrearClave(rol, null); }   // el área debe crear su clave
+    aviso(t, true); if (/Clave|Rol|Sesión/.test(t)) salir();
+  });
 }
 
 function pintar() {
@@ -714,17 +745,20 @@ function vTablero() {
   var t = S.d.tablero, u = S.d.cfg.umbral, ks = Object.keys(t.meses).sort().reverse();
   if (!S.mes || ks.indexOf(S.mes) < 0) S.mes = ks[0] || '';
   var m = t.meses[S.mes];
-  var h = '<div class="panel"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start"><div><h3>Consumo estimado vs receta' + (S.mes ? ' · ' + nomMes(S.mes) : '') + '</h3>' +
-    '<div class="sub">OT cerradas con entrega registrada · datos al día según lo que registra cada área</div></div>' +
-    (ks.length > 1 ? '<select class="in" id="tMes" style="width:auto">' + opciones(ks.map(function (k) { return [k, nomMes(k)]; }), S.mes) + '</select>' : '') + '</div>';
+  // meses como botones: Gerencia toca un mes y todo el tablero se filtra a ese mes
+  var h = '<div class="panel"><h3>Consumo estimado vs receta' + (S.mes ? ' · ' + nomMes(S.mes) : '') + '</h3>' +
+    '<div class="sub">OT cerradas con entrega registrada · datos al día según lo que registra cada área · toque un mes para verlo</div>' +
+    (ks.length ? '<div class="meses" id="tMeses">' + ks.slice().reverse().map(function (k) { return '<button type="button" data-mes="' + k + '" class="' + (k === S.mes ? 'on' : '') + '">' + nomMes(k) + '</button>'; }).join('') + '</div>' : '');
   if (!m) { $('main').innerHTML = h + '<div class="vacio" style="margin-top:16px">Todavía no hay OT cerradas con entrega registrada.</div></div>' + alertasHtml(t); return; }
   var dif = m.kg_consumo - m.kg_receta, br = m.kg_receta ? m.kg_consumo / m.kg_receta - 1 : 0;
   function kpi(k, cls, l, v) { return '<button type="button" class="kpi' + cls + (S.det === k ? ' sel' : '') + '" data-k="' + k + '"><div class="l">' + l + '</div><div class="v">' + v + '</div><div class="ver">' + (S.det === k ? 'Ocultar detalle ▲' : 'Ver detalle ▼') + '</div></button>'; }
   h += '<div class="kpis">' + kpi('kg', br > u ? ' alerta' : '', 'Kg sobre la receta en el mes', (dif > 0 ? '+' : '') + f(dif, 0) + ' kg') +
     kpi('brecha', '', 'Brecha total', pct(br)) + kpi('mol', '', 'Molienda reutilizada', f(m.molienda, 0) + ' kg') + kpi('ots', '', 'OT cerradas', m.cerradas) + '</div>';
   if (S.det) h += detalleHtml(otsDelMes(S.mes), u);
-  h += alertasHtml(t, true);
-  h += '<div class="sec"><h4>Productos según brecha</h4><div class="tw"><table><tr><th>Producto</th><th class="n">OT</th><th class="n">g/pieza real</th><th class="n">Receta</th><th class="n">Brecha</th><th></th></tr>' +
+  // solo las alertas del mes elegido (fecha dd-mm-aaaa)
+  h += alertasHtml({alertas: t.alertas.filter(function (a) { var x = String(a.fecha); return x.slice(6, 10) + '-' + x.slice(3, 5) === S.mes; })}, true);
+  h += resultadosHtml(t, ks, m, u);
+  h += '<div class="sec solo-pc"><h4>Productos según brecha</h4><div class="tw"><table><tr><th>Producto</th><th class="n">OT</th><th class="n">g/pieza real</th><th class="n">Receta</th><th class="n">Brecha</th><th></th></tr>' +
     m.productos.map(function (p) {
       return '<tr class="clic" data-prod="' + esc(p.producto) + '"><td>' + esc(corto(p.descripcion)) + '</td><td class="n">' + p.ots + '</td><td class="n">' + f(p.g_real, p.g_real < 100 ? 1 : 0) + '</td><td class="n">' + f(p.g_rec, p.g_rec < 100 ? 1 : 0) + '</td><td class="n">' + pct(p.brecha) + '</td><td>' +
         (p.brecha > u ? '<span class="chip c-rojo">Revisión técnica</span>' : '<span class="chip c-ok">Sin diferencia</span>') + '</td></tr>';
@@ -741,8 +775,37 @@ function vTablero() {
     }).join('') + '</div>';
   }
   $('main').innerHTML = h + '</div>';
-  if ($('tMes')) $('tMes').onchange = function () { S.mes = this.value; S.otDet = ''; pintar(); };
+  Array.prototype.forEach.call(document.querySelectorAll('[data-mes]'), function (b) {
+    b.onclick = function () { S.mes = b.getAttribute('data-mes'); S.otDet = ''; S.det = ''; var y = window.scrollY; pintar(); window.scrollTo(0, y); };
+  });
   enlazarTablero();
+}
+
+/* ===== resultados del mes con gráficos (pedido 15-12-2026) =====
+ * 1. Evolución de la brecha total mes a mes (toque un mes para verlo). 2. Brecha de cada producto en el mes, con la línea del límite. */
+var MES_CORTO = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+function brechaMes(x) { return x && x.kg_receta ? x.kg_consumo / x.kg_receta - 1 : 0; }
+function resultadosHtml(t, ks, m, u) {
+  var orden = ks.slice().reverse().slice(-12), vals = orden.map(function (k) { return brechaMes(t.meses[k]); });
+  var tope = Math.max.apply(null, vals.map(Math.abs).concat([u, 0.0001])) * 1.15;
+  var h = '<div class="sec"><h4>Resultados de ' + nomMes(S.mes) + '</h4>';
+  var sobre = m.productos.filter(function (p) { return p.brecha > u; }).length;
+  h += '<div class="leyenda" style="font-size:14px;color:var(--tx);margin:0 0 10px">' + m.cerradas + ' OT cerradas · ' + m.productos.length + ' productos · brecha total <b>' + pct(brechaMes(m)) + '</b> · ' +
+    (sobre ? '<b style="color:var(--rojo)">' + sobre + ' producto' + (sobre > 1 ? 's' : '') + ' sobre el límite de ' + Math.round(u * 100) + '%</b>' : '<b style="color:var(--ok)">ningún producto sobre el límite</b>') + '</div>';
+  if (orden.length > 1) {
+    h += '<div style="font-weight:700;font-size:13px;margin:6px 0 2px">Brecha total mes a mes</div><div class="cols"><div class="lim" style="bottom:' + (u / tope * 88).toFixed(1) + '%"></div>' +
+      orden.map(function (k, i) {
+        var v = vals[i]; return '<button type="button" data-mes="' + k + '" class="' + (k === S.mes ? 'on' : '') + '"><b>' + pct(v) + '</b><i style="height:' + Math.max(2, Math.abs(v) / tope * 88).toFixed(1) + '%;background:' + colorBrecha(v, u) + '"></i></button>';
+      }).join('') + '</div><div class="cols-et">' + orden.map(function (k) { var p = k.split('-'); return '<span>' + MES_CORTO[Number(p[1]) - 1] + ' ' + p[0].slice(2) + '</span>'; }).join('') + '</div>' +
+      '<div class="leyenda">Línea roja: límite de ' + Math.round(u * 100) + '%. Toque una barra para ver ese mes.</div>';
+  }
+  var P = m.productos.slice().sort(function (a, b) { return b.brecha - a.brecha; });
+  var mx = Math.max.apply(null, P.map(function (p) { return Math.abs(p.brecha); }).concat([u * 1.3, 0.0001]));
+  h += '<div style="font-weight:700;font-size:13px;margin:16px 0 2px">Brecha de cada producto en el mes</div>' + P.map(function (p) {
+    return '<div class="barra ancha clic" data-prod="' + esc(p.producto) + '"><span>' + esc(corto(p.descripcion)) + '</span><div class="p"><i style="width:' + Math.max(2, Math.abs(p.brecha) / mx * 100).toFixed(0) + '%;background:' + colorBrecha(p.brecha, u) + '"></i>' +
+      '<em style="left:' + (u / mx * 100).toFixed(1) + '%"></em></div><b>' + pct(p.brecha) + '</b></div>';
+  }).join('') + '<div class="leyenda">Rojo: sobre el límite de ' + Math.round(u * 100) + '% (línea negra) · amarillo: sobre la mitad del límite · verde: bien. Toque un producto para ver sus OT.</div></div>';
+  return h;
 }
 
 /* ===== detalle de los indicadores del Tablero (Gerencia y Planificación) =====
@@ -827,7 +890,7 @@ function enlazarTablero() {
   // atajos: tocar un producto o una máquina abre la brecha de sus OT ya filtrada
   function ir(campo, v) { S.det = S.det && S.det !== 'mol' ? S.det : 'brecha'; S.filtro = {maq: '', prod: '', col: ''}; S.filtro[campo] = v; S.otDet = '';
     pintar(); var d = $('det'); if (d) d.scrollIntoView({behavior: 'smooth', block: 'start'}); }
-  Array.prototype.forEach.call(document.querySelectorAll('tr.clic[data-prod]'), function (r) { r.onclick = function () { ir('prod', r.getAttribute('data-prod')); }; });
+  Array.prototype.forEach.call(document.querySelectorAll('tr.clic[data-prod], .barra.clic[data-prod]'), function (r) { r.onclick = function () { ir('prod', r.getAttribute('data-prod')); }; });
   Array.prototype.forEach.call(document.querySelectorAll('.barra.clic[data-maq]'), function (r) { r.onclick = function () { ir('maq', r.getAttribute('data-maq')); }; });
 }
 function alertasHtml(t, dentro) {
@@ -840,7 +903,8 @@ function alertasHtml(t, dentro) {
 function vMaterial() {
   var P = S.d.por_hacer, porHacer = S.d.ots.filter(function (o) { return o.estado === 'Por preparar'; });
   var falta = P.filter(function (x) { return x.stock < x.requerido; }), justo = P.filter(function (x) { return x.stock >= x.requerido && x.stock < 1.25 * x.requerido; });
-  var h = '<div class="panel"><h3>Material para las OT por hacer</h3><div class="sub">Stock al día: baja solo con cada entrega registrada por Bodega. Incluye lo que falta entregar de las OT ya iniciadas.</div>';
+  var h = '<div class="panel"><h3>Material para las OT por hacer</h3><div class="sub">Stock al día: baja solo con cada entrega registrada por Bodega. Incluye lo que falta entregar de las OT ya iniciadas.</div>' +
+    '<div class="buscar"><input class="in" id="bMat" type="search" placeholder="Buscar material (nombre o código)" autocomplete="off" value="' + esc(S.buscar || '') + '"></div><div id="bRes"></div>';
   if (falta.length || justo.length) h += '<div class="alertas">' + falta.map(function (x) { return '⚠️ <b>' + esc(corto(x.descripcion)) + ':</b> faltan <b>' + cant(x.requerido - x.stock, x.unidad) + '</b> para la OT ' + x.ots.join(', ') + '.'; })
     .concat(justo.map(function (x) { return '⚠️ <b>' + esc(corto(x.descripcion)) + ':</b> alcanza justo para la OT ' + x.ots.join(', ') + '.'; })).join('<br>') + '</div>';
   h += '<div class="sec"><h4>OT por hacer</h4>' + (porHacer.length ? '<div class="pipe">' + porHacer.map(function (o) { return '<div><b>' + esc(o.ot) + '</b>' + esc(corto(o.descripcion)) + '</div>'; }).join('') + '</div>' : '<div class="vacio">No hay OT por preparar.</div>') + '</div>';
@@ -864,9 +928,26 @@ function vMaterial() {
   var bajos = S.d.materiales.filter(function (x) { return x.stock_minimo > 0 && x.stock < x.stock_minimo; });
   if (bajos.length) h += '<div class="sec"><h4>Bajo el stock mínimo</h4><div class="tw"><table>' + bajos.map(function (x) { return '<tr><td>' + esc(corto(x.descripcion)) + '</td><td class="n">' + cant(x.stock, x.unidad) + '</td><td class="n">mínimo ' + cant(x.stock_minimo, x.unidad) + '</td></tr>'; }).join('') + '</table></div></div>';
   $('main').innerHTML = h + '</div>';
+  $('bMat').oninput = function () { S.buscar = this.value; pintarBusqueda(); };
+  pintarBusqueda();
   Array.prototype.forEach.call(document.querySelectorAll('#invTipos button'), function (b) {
     b.onclick = function () { S.tipoInv = b.getAttribute('data-t'); var y = window.scrollY; pintar(); window.scrollTo(0, y); };
   });
+}
+
+/* lupa de Material: busca en los 68 materiales por nombre o código, sin importar tildes ni mayúsculas */
+function sinTilde(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+function pintarBusqueda() {
+  var q = sinTilde(S.buscar).trim(), box = $('bRes'); if (!box) return;
+  if (!q) { box.innerHTML = ''; return; }
+  var pal = q.split(/\s+/), L = S.d.materiales.filter(function (x) { var t = sinTilde(x.descripcion + ' ' + x.codigo + ' ' + x.tipo); return pal.every(function (p) { return t.indexOf(p) >= 0; }); });
+  if (!L.length) { box.innerHTML = '<div class="vacio">Ningún material calza con "' + esc(S.buscar) + '".</div>'; return; }
+  var req = {}; S.d.por_hacer.forEach(function (x) { req[x.material] = x; });
+  box.innerHTML = '<div class="tw"><table><tr><th>Material</th><th>Tipo</th><th class="n">Stock al día</th><th class="n">OT por hacer</th><th></th></tr>' + L.map(function (x) {
+    var r = req[x.codigo], e = !r ? (x.stock_minimo > 0 && x.stock < x.stock_minimo ? ['c-amb', 'Bajo mínimo'] : ['c-gris', 'Sin OT']) : x.stock < r.requerido ? ['c-rojo', 'Falta'] : x.stock < 1.25 * r.requerido ? ['c-amb', 'Justo'] : ['c-ok', 'Alcanza'];
+    return '<tr><td>' + esc(corto(x.descripcion)) + '<div class="ayuda" style="margin:2px 0 0">' + esc(x.codigo) + (r ? ' · OT ' + esc(r.ots.join(', ')) : '') + '</div></td><td>' + esc(x.tipo) + '</td><td class="n"' + (x.stock < 0 ? ' style="color:var(--rojo)"' : '') + '>' + cant(x.stock, x.unidad) +
+      '</td><td class="n">' + (r ? cant(r.requerido, x.unidad) : '·') + '</td><td><span class="chip ' + e[0] + '">' + e[1] + '</span></td></tr>';
+  }).join('') + '</table></div><div class="ayuda" style="margin-top:6px">' + L.length + ' material' + (L.length > 1 ? 'es' : '') + ' encontrado' + (L.length > 1 ? 's' : '') + '.</div>';
 }
 
 /* ===== actualización automática =====
