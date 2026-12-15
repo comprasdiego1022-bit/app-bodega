@@ -112,7 +112,7 @@ td.n,th.n{font-variant-numeric:tabular-nums;text-align:right}td.n{font-weight:60
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);max-width:92%;background:#14231b;color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;box-shadow:var(--sombra);z-index:50;display:none}
 .toast.err{background:var(--rojo)}
 .pw{position:relative}.pw .in{padding-right:52px}
-.ojo{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:20px;padding:8px 10px;cursor:pointer;opacity:.7}
+.ojo{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--tx2);padding:8px 10px;cursor:pointer;display:flex}
 .roles button small{display:block;font-weight:600;font-size:11px;color:var(--oro);margin-top:3px}.roles button.on small{color:#fff}
 .meses{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;margin-top:10px}
 .meses button{border:1px solid var(--linea);background:var(--card);border-radius:20px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
@@ -155,7 +155,10 @@ function f(x, d) {
   var s = Math.abs(x).toFixed(d).split('.'); s[0] = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   return (x < -1e-9 ? '−' : '') + s.join(',');
 }
-function pct(x) { return (x > 0 ? '+' : '') + f(x * 100, 1) + '%'; }
+/* brecha en %: un decimal (8,3%); sobre 100% sin decimales y sin punto de miles (+8640%), para que no se lea como 8,6 */
+function pct(x) { var v = (Number(x) || 0) * 100; return (v > 0 ? '+' : '') + (Math.abs(v) >= 100 ? (v < 0 ? '−' : '') + Math.round(Math.abs(v)) : f(v, 1)) + '%'; }
+/* kg por pieza, escrito como en la receta del ERP (0,0694) */
+function kgPieza(x) { return f(x, Math.abs(x) >= 100 ? 1 : 4); }
 function cant(x, un) { return f(x, un === 'kg' ? 2 : 0) + ' ' + un; }
 /* Dirección de la app en Google (la que termina en /exec). Si se publica otra implementación, se cambia aquí. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbxy12C1SMNEXoaMw2p5xR0NyS9nwadZ2VSH0WkyRQaIVWdKUXnwKxq5XJjUHqI0iS7-/exec';
@@ -310,15 +313,16 @@ function pintarLogin(rolSel) {
   };
   $('clave').onkeydown = function (e) { if (e.key === 'Enter') $('entrar').click(); };
 }
-/* campo de clave con ojo para ver lo que se escribe (como en cualquier app) */
+/* campo de clave con ojo para ver lo que se escribe (como en cualquier app). Íconos dibujados, sin emoji. */
+var OJO = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>', NO_OJO = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10.4 10.4 0 0 1 12 19c-7 0-11-7-11-7a19 19 0 0 1 5.1-5.9M9.9 5.2A9.6 9.6 0 0 1 12 5c7 0 11 7 11 7a19 19 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2"/><path d="M1 1l22 22"/></svg>';
 function campoClave(id) {
   return '<div class="pw"><input class="in" id="' + id + '" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' +
-    '<button type="button" class="ojo" data-ojo="' + id + '" aria-label="Mostrar la clave">👁</button></div>';
+    '<button type="button" class="ojo" data-ojo="' + id + '" aria-label="Mostrar la clave">' + OJO + '</button></div>';
 }
 document.addEventListener('click', function (e) {
   var b = e.target.closest && e.target.closest('[data-ojo]'); if (!b) return;
   var i = $(b.getAttribute('data-ojo')), ver = i.type === 'password';
-  i.type = ver ? 'text' : 'password'; b.textContent = ver ? '🙈' : '👁'; b.setAttribute('aria-label', ver ? 'Ocultar la clave' : 'Mostrar la clave'); i.focus();
+  i.type = ver ? 'text' : 'password'; b.innerHTML = ver ? NO_OJO : OJO; b.setAttribute('aria-label', ver ? 'Ocultar la clave' : 'Mostrar la clave'); i.focus();
 });
 function entrarCon(r) {
   S.sesion = {rol: r.rol, token: r.token};
@@ -758,9 +762,9 @@ function vTablero() {
   // solo las alertas del mes elegido (fecha dd-mm-aaaa)
   h += alertasHtml({alertas: t.alertas.filter(function (a) { var x = String(a.fecha); return x.slice(6, 10) + '-' + x.slice(3, 5) === S.mes; })}, true);
   h += resultadosHtml(t, ks, m, u);
-  h += '<div class="sec solo-pc"><h4>Productos según brecha</h4><div class="tw"><table><tr><th>Producto</th><th class="n">OT</th><th class="n">g/pieza real</th><th class="n">Receta</th><th class="n">Brecha</th><th></th></tr>' +
+  h += '<div class="sec solo-pc"><h4>Productos según brecha</h4><div class="tw"><table><tr><th>Producto</th><th class="n">OT</th><th class="n">kg por pieza real</th><th class="n">Receta kg por pieza</th><th class="n">Brecha</th><th></th></tr>' +
     m.productos.map(function (p) {
-      return '<tr class="clic" data-prod="' + esc(p.producto) + '"><td>' + esc(corto(p.descripcion)) + '</td><td class="n">' + p.ots + '</td><td class="n">' + f(p.g_real, p.g_real < 100 ? 1 : 0) + '</td><td class="n">' + f(p.g_rec, p.g_rec < 100 ? 1 : 0) + '</td><td class="n">' + pct(p.brecha) + '</td><td>' +
+      return '<tr class="clic" data-prod="' + esc(p.producto) + '"><td>' + esc(corto(p.descripcion)) + '</td><td class="n">' + p.ots + '</td><td class="n">' + kgPieza(p.g_real / 1000) + '</td><td class="n">' + kgPieza(p.g_rec / 1000) + '</td><td class="n">' + pct(p.brecha) + '</td><td>' +
         (p.brecha > u ? '<span class="chip c-rojo">Revisión técnica</span>' : '<span class="chip c-ok">Sin diferencia</span>') + '</td></tr>';
     }).join('') + '</table></div><div class="ayuda" style="margin-top:6px">Toque un producto o una máquina para ver sus OT.</div></div>';
   var mx = Math.max.apply(null, m.maquinas.map(function (x) { return Math.abs(x.brecha); }).concat([0.0001]));
