@@ -273,15 +273,21 @@ function pintarLogin(rolSel) {
     '<label>Clave</label><input class="in" id="clave" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' +
     '<button class="btn" id="entrar">Entrar</button><p style="font-size:12px">La app guarda el área en este equipo. No guarda nombres de personas.</p></div>';
   Array.prototype.forEach.call(document.querySelectorAll('.roles button'), function (b) {
-    b.onclick = function () { pintarLogin(b.getAttribute('data-rol')); $('clave').focus(); };
+    b.onclick = function () {
+      var r = b.getAttribute('data-rol');
+      if (S.sinClave && S.sinClave.indexOf(r) >= 0) return pintarCrearClave(r, null);   // primera vez del área: crea su clave
+      pintarLogin(r); $('clave').focus();
+    };
   });
+  if (!S.sinClave) api('areasSinClave').then(function (L) { S.sinClave = L || []; }, function () { S.sinClave = []; });
   $('entrar').onclick = function () {
     var s = {rol: rolSel, clave: $('clave').value};
     if (!s.rol) return aviso('Elija su área.', true);
     cargando(true, 'Entrando…');
     // el servidor entrega una llave para este equipo: se guarda la llave, nunca la clave
     api('entrar', s).then(function (r) {
-      if (r && r.debeCambiar) { cargando(false); return pintarCrearClave(s.rol, s.clave); }   // clave temporal: el área crea la suya
+      if (r && r.sinClave) { cargando(false); return pintarCrearClave(s.rol, null); }          // el área aún no tiene clave
+      if (r && r.debeCambiar) { cargando(false); return pintarCrearClave(s.rol, s.clave); }   // clave antigua: el área crea la suya
       entrarCon(r);
     }, function (e) { cargando(false); aviso(errorTxt(e), true); });
   };
@@ -294,10 +300,10 @@ function entrarCon(r) {
 }
 var AYUDA_CLAVE = '<p style="font-size:13px">Use dos palabras y un número, fácil de recordar. Ejemplo: <b>Limón Tren 58</b>. ' +
   'Mínimo 8 letras. No importan mayúsculas ni tildes. No use el nombre del área ni de la empresa.</p>';
-/* Primera entrada con la clave temporal: el área elige su propia clave. Nadie más la conoce. */
+/* Primera entrada del área: elige su propia clave, como en cualquier red social. Nadie más la conoce. */
 function pintarCrearClave(rol, temporal) {
   $('app').innerHTML = '<div class="login"><h1>Cree la clave de ' + esc(rol) + '</h1>' +
-    '<p>Es la primera vez que ' + esc(rol) + ' entra. Elija la clave que usará su área desde hoy.</p>' + AYUDA_CLAVE +
+    '<p>' + esc(rol) + ' aún no tiene clave. Elija la clave que usará su área desde hoy. Compártala solo con su área.</p>' + AYUDA_CLAVE +
     '<label>Clave nueva</label><input class="in" id="n1" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' +
     '<label>Repita la clave nueva</label><input class="in" id="n2" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' +
     '<button class="btn" id="crear">Guardar mi clave y entrar</button><button class="btn sec" id="volver">Volver</button></div>';
@@ -307,8 +313,8 @@ function pintarCrearClave(rol, temporal) {
     if (a.trim().toLowerCase() !== b.trim().toLowerCase()) return aviso('Las dos claves no son iguales. Escríbalas de nuevo.', true);
     cargando(true, 'Guardando…');
     api('crearClave', {rol: rol, clave: temporal, nueva: a}).then(function (r) {
-      temporal = null; aviso('Clave guardada. Desde hoy ' + rol + ' entra con esa clave.'); entrarCon(r);
-    }, function (e) { cargando(false); aviso(errorTxt(e), true); });
+      temporal = null; S.sinClave = null; aviso('Clave guardada. Desde hoy ' + rol + ' entra con esa clave.'); entrarCon(r);
+    }, function (e) { cargando(false); aviso(errorTxt(e), true); if (/ya creó/.test(errorTxt(e))) { S.sinClave = null; pintarLogin(rol); } });
   };
 }
 /* Botón "🔑 Clave": el área cambia su clave cuando quiera. */
