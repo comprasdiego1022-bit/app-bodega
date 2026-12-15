@@ -157,8 +157,9 @@ function f(x, d) {
 }
 /* brecha en %: un decimal (8,3%); sobre 100% sin decimales y sin punto de miles (+8640%), para que no se lea como 8,6 */
 function pct(x) { var v = (Number(x) || 0) * 100; return (v > 0 ? '+' : '') + (Math.abs(v) >= 100 ? (v < 0 ? '−' : '') + Math.round(Math.abs(v)) : f(v, 1)) + '%'; }
-/* kg por pieza, escrito como en la receta del ERP (0,0694) */
-function kgPieza(x) { return f(x, Math.abs(x) >= 100 ? 1 : 4); }
+/* peso por pieza en la unidad que elija Gerencia: kg (como la receta del ERP, 0,0694) o gramos (69,4). Se recalcula, no cambia el dato. */
+function unidadPieza() { try { return localStorage.getItem('bodega_unidad') === 'g' ? 'g' : 'kg'; } catch (e) { return 'kg'; } }
+function kgPieza(x) { return unidadPieza() === 'g' ? f(x * 1000, Math.abs(x * 1000) >= 100 ? 0 : Math.abs(x * 1000) >= 10 ? 1 : 2) : f(x, Math.abs(x) >= 100 ? 1 : 4); }
 function cant(x, un) { return f(x, un === 'kg' ? 2 : 0) + ' ' + un; }
 /* Dirección de la app en Google (la que termina en /exec). Si se publica otra implementación, se cambia aquí. */
 var API_URL = 'https://script.google.com/macros/s/AKfycbxy12C1SMNEXoaMw2p5xR0NyS9nwadZ2VSH0WkyRQaIVWdKUXnwKxq5XJjUHqI0iS7-/exec';
@@ -762,7 +763,10 @@ function vTablero() {
   // solo las alertas del mes elegido (fecha dd-mm-aaaa)
   h += alertasHtml({alertas: t.alertas.filter(function (a) { var x = String(a.fecha); return x.slice(6, 10) + '-' + x.slice(3, 5) === S.mes; })}, true);
   h += resultadosHtml(t, ks, m, u);
-  h += '<div class="sec solo-pc"><h4>Productos según brecha</h4><div class="tw"><table><tr><th>Producto</th><th class="n">OT</th><th class="n">kg por pieza real</th><th class="n">Receta kg por pieza</th><th class="n">Brecha</th><th></th></tr>' +
+  var un = unidadPieza();
+  h += '<div class="sec solo-pc"><h4>Productos según brecha</h4><div style="display:flex;gap:10px;align-items:center;margin-bottom:8px"><span class="ayuda" style="margin:0">Ver peso por pieza en:</span>' +
+    '<div class="seg" id="tUni" style="width:auto"><button type="button" data-uni="kg" class="' + (un === 'kg' ? 'on' : '') + '" style="padding:7px 14px">kg</button><button type="button" data-uni="g" class="' + (un === 'g' ? 'on' : '') + '" style="padding:7px 14px">gramos</button></div></div>' +
+    '<div class="tw"><table><tr><th>Producto</th><th class="n">OT</th><th class="n">' + un + ' por pieza real</th><th class="n">Receta ' + un + ' por pieza</th><th class="n">Brecha</th><th></th></tr>' +
     m.productos.map(function (p) {
       return '<tr class="clic" data-prod="' + esc(p.producto) + '"><td>' + esc(corto(p.descripcion)) + '</td><td class="n">' + p.ots + '</td><td class="n">' + kgPieza(p.g_real / 1000) + '</td><td class="n">' + kgPieza(p.g_rec / 1000) + '</td><td class="n">' + pct(p.brecha) + '</td><td>' +
         (p.brecha > u ? '<span class="chip c-rojo">Revisión técnica</span>' : '<span class="chip c-ok">Sin diferencia</span>') + '</td></tr>';
@@ -779,6 +783,9 @@ function vTablero() {
     }).join('') + '</div>';
   }
   $('main').innerHTML = h + '</div>';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-uni]'), function (b) {
+    b.onclick = function () { try { localStorage.setItem('bodega_unidad', b.getAttribute('data-uni')); } catch (e) {} var y = window.scrollY; pintar(); window.scrollTo(0, y); };
+  });
   Array.prototype.forEach.call(document.querySelectorAll('[data-mes]'), function (b) {
     b.onclick = function () { S.mes = b.getAttribute('data-mes'); S.otDet = ''; S.det = ''; var y = window.scrollY; pintar(); window.scrollTo(0, y); };
   });
