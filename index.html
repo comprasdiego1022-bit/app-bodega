@@ -127,6 +127,13 @@ td.n,th.n{font-variant-numeric:tabular-nums;text-align:right}td.n{font-weight:60
 .cols-et{display:flex;gap:10px;padding:4px 4px 0}.cols-et span{flex:1;max-width:90px;text-align:center;font-size:12px;color:var(--tx2)}
 .leyenda{font-size:12px;color:var(--tx2);margin-top:6px}
 @media (max-width:640px){.solo-pc{display:none}}
+.vistas{display:flex;gap:6px;overflow-x:auto;margin:16px 0 12px;border-bottom:2px solid var(--linea)}
+.vistas button{border:0;background:none;padding:10px 14px;font-size:14px;font-weight:700;color:var(--tx2);cursor:pointer;white-space:nowrap;border-bottom:3px solid transparent;margin-bottom:-2px}
+.vistas button.on{color:var(--verde2);border-bottom-color:var(--verde2)}
+.resumen{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.resumen div{background:var(--suave);border-radius:12px;padding:12px;text-align:center}
+.resumen b{display:block;font-size:24px}.resumen span{font-size:12px;color:var(--tx2)}.resumen .malo b{color:var(--rojo)}.resumen .bueno b{color:var(--ok)}
+@media (max-width:640px){.resumen{grid-template-columns:1fr 1fr}}
+.link{border:0;background:none;color:var(--verde2);font-weight:700;cursor:pointer;padding:6px 0;font-size:13px}
 .buscar{position:relative;margin:12px 0 4px}.buscar .in{padding-left:40px}.buscar:before{content:'🔍';position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:16px}
 .cargando{position:fixed;inset:0;background:rgba(238,242,239,.6);display:none;place-items:center;z-index:40;font-weight:700;color:var(--verde2)}
 @media (max-width:640px){main{padding:14px}.barra{grid-template-columns:96px 1fr 56px}.panel{padding:16px}.kpi .v{font-size:24px}}
@@ -750,38 +757,23 @@ function vTablero() {
   var t = S.d.tablero, u = S.d.cfg.umbral, ks = Object.keys(t.meses).sort().reverse();
   if (!S.mes || ks.indexOf(S.mes) < 0) S.mes = ks[0] || '';
   var m = t.meses[S.mes];
-  // meses como botones: Gerencia toca un mes y todo el tablero se filtra a ese mes
+  // un solo tablero: arriba el mes y los 4 números; abajo Gerencia elige qué vista abrir (pedido 15-12-2026)
   var h = '<div class="panel"><h3>Consumo estimado vs receta' + (S.mes ? ' · ' + nomMes(S.mes) : '') + '</h3>' +
-    '<div class="sub">OT cerradas con entrega registrada · datos al día según lo que registra cada área · toque un mes para verlo</div>' +
+    '<div class="sub">OT cerradas con entrega registrada · datos al día según lo que registra cada área</div>' +
     (ks.length ? '<div class="meses" id="tMeses">' + ks.slice().reverse().map(function (k) { return '<button type="button" data-mes="' + k + '" class="' + (k === S.mes ? 'on' : '') + '">' + nomMes(k) + '</button>'; }).join('') + '</div>' : '');
   if (!m) { $('main').innerHTML = h + '<div class="vacio" style="margin-top:16px">Todavía no hay OT cerradas con entrega registrada.</div></div>' + alertasHtml(t); return; }
   var dif = m.kg_consumo - m.kg_receta, br = m.kg_receta ? m.kg_consumo / m.kg_receta - 1 : 0;
   function kpi(k, cls, l, v) { return '<button type="button" class="kpi' + cls + (S.det === k ? ' sel' : '') + '" data-k="' + k + '"><div class="l">' + l + '</div><div class="v">' + v + '</div><div class="ver">' + (S.det === k ? 'Ocultar detalle ▲' : 'Ver detalle ▼') + '</div></button>'; }
   h += '<div class="kpis">' + kpi('kg', br > u ? ' alerta' : '', 'Kg sobre la receta en el mes', (dif > 0 ? '+' : '') + f(dif, 0) + ' kg') +
-    kpi('brecha', '', 'Brecha total', pct(br)) + kpi('mol', '', 'Molienda reutilizada', f(m.molienda, 0) + ' kg') + kpi('ots', '', 'OT cerradas', m.cerradas) + '</div>';
+    kpi('brecha', br > u ? ' alerta' : '', 'Brecha total', pct(br)) + kpi('mol', '', 'Molienda reutilizada', f(m.molienda, 0) + ' kg') + kpi('ots', '', 'OT cerradas', m.cerradas) + '</div>';
+  var alM = t.alertas.filter(function (a) { var x = String(a.fecha); return x.slice(6, 10) + '-' + x.slice(3, 5) === S.mes; });
+  var sobre = m.productos.filter(function (p) { return p.brecha > u; });
+  var VS = [['resumen', 'Resumen'], ['productos', 'Productos'], ['maquinas', 'Máquinas'], ['meses', 'Mes a mes'],
+            ['alertas', 'Alertas' + (alM.length ? ' (' + alM.length + ')' : '')], ['molienda', 'Molienda']];
+  if (!S.panel) S.panel = 'resumen';
+  h += '<div class="vistas" id="tVistas">' + VS.map(function (v) { return '<button type="button" data-panel="' + v[0] + '" class="' + (v[0] === S.panel && !S.det ? 'on' : '') + '">' + v[1] + '</button>'; }).join('') + '</div>';
   if (S.det) h += detalleHtml(otsDelMes(S.mes), u);
-  // solo las alertas del mes elegido (fecha dd-mm-aaaa)
-  h += alertasHtml({alertas: t.alertas.filter(function (a) { var x = String(a.fecha); return x.slice(6, 10) + '-' + x.slice(3, 5) === S.mes; })}, true);
-  h += resultadosHtml(t, ks, m, u);
-  var un = unidadPieza();
-  h += '<div class="sec solo-pc"><h4>Productos según brecha</h4><div style="display:flex;gap:10px;align-items:center;margin-bottom:8px"><span class="ayuda" style="margin:0">Ver peso por pieza en:</span>' +
-    '<div class="seg" id="tUni" style="width:auto"><button type="button" data-uni="kg" class="' + (un === 'kg' ? 'on' : '') + '" style="padding:7px 14px">kg</button><button type="button" data-uni="g" class="' + (un === 'g' ? 'on' : '') + '" style="padding:7px 14px">gramos</button></div></div>' +
-    '<div class="tw"><table><tr><th>Producto</th><th class="n">OT</th><th class="n">' + un + ' por pieza real</th><th class="n">Receta ' + un + ' por pieza</th><th class="n">Brecha</th><th></th></tr>' +
-    m.productos.map(function (p) {
-      return '<tr class="clic" data-prod="' + esc(p.producto) + '"><td>' + esc(corto(p.descripcion)) + '</td><td class="n">' + p.ots + '</td><td class="n">' + kgPieza(p.g_real / 1000) + '</td><td class="n">' + kgPieza(p.g_rec / 1000) + '</td><td class="n">' + pct(p.brecha) + '</td><td>' +
-        (p.brecha > u ? '<span class="chip c-rojo">Revisión técnica</span>' : '<span class="chip c-ok">Sin diferencia</span>') + '</td></tr>';
-    }).join('') + '</table></div><div class="ayuda" style="margin-top:6px">Toque un producto o una máquina para ver sus OT.</div></div>';
-  var mx = Math.max.apply(null, m.maquinas.map(function (x) { return Math.abs(x.brecha); }).concat([0.0001]));
-  h += '<div class="sec"><h4>Brecha por máquina</h4>' + m.maquinas.map(function (x) {
-    return '<div class="barra clic" data-maq="' + esc(x.maquina) + '"><span>' + esc(x.maquina) + '</span><div class="p"><i style="width:' + Math.max(3, Math.abs(x.brecha) / mx * 100).toFixed(0) + '%;background:' + colorBrecha(x.brecha, u) + '"></i></div><b>' + pct(x.brecha).replace(',0%', '%') + '</b></div>';
-  }).join('') + '</div>';
-  if (m.molienda_color.length) {
-    var mm = Math.max.apply(null, m.molienda_color.map(function (x) { return x.kg; }));
-    h += '<div class="sec"><h4>Molienda reutilizada por color</h4>' + m.molienda_color.map(function (x) {
-      var col = /AMARILL/i.test(x.material) ? '#d89416' : /VERDE/i.test(x.material) ? '#2f9a68' : /AZUL/i.test(x.material) ? '#3b7dd8' : /BLANC/i.test(x.material) ? '#9aa8a0' : '#6b7c73';
-      return '<div class="barra"><span>' + esc(corto(x.material).replace(/^MOLIENDA\s*/i, '')) + '</span><div class="p"><i style="width:' + (x.kg / mm * 100).toFixed(0) + '%;background:' + col + '"></i></div><b>' + f(x.kg, x.kg < 10 ? 1 : 0) + ' kg</b></div>';
-    }).join('') + '</div>';
-  }
+  else h += '<div class="vista">' + ({resumen: pResumen, productos: pProductos, maquinas: pMaquinas, meses: pMeses, alertas: pAlertas, molienda: pMolienda})[S.panel]() + '</div>';
   $('main').innerHTML = h + '</div>';
   Array.prototype.forEach.call(document.querySelectorAll('[data-uni]'), function (b) {
     b.onclick = function () { try { localStorage.setItem('bodega_unidad', b.getAttribute('data-uni')); } catch (e) {} var y = window.scrollY; pintar(); window.scrollTo(0, y); };
@@ -789,33 +781,89 @@ function vTablero() {
   Array.prototype.forEach.call(document.querySelectorAll('[data-mes]'), function (b) {
     b.onclick = function () { S.mes = b.getAttribute('data-mes'); S.otDet = ''; S.det = ''; var y = window.scrollY; pintar(); window.scrollTo(0, y); };
   });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-panel]'), function (b) {
+    b.onclick = function () { S.panel = b.getAttribute('data-panel'); S.det = ''; S.otDet = ''; var y = window.scrollY; pintar(); window.scrollTo(0, y); };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-tabla]'), function (b) {
+    b.onclick = function () { S.verTabla = b.getAttribute('data-tabla') === '1'; var y = window.scrollY; pintar(); window.scrollTo(0, y); };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('tr.clic[data-ota]'), function (r) {
+    r.onclick = function () { S.det = 'brecha'; S.filtro = {maq: '', prod: '', col: ''}; S.otDet = r.getAttribute('data-ota'); pintar(); var d = $('det'); if (d) d.scrollIntoView({behavior: 'smooth', block: 'start'}); };
+  });
   enlazarTablero();
+
+  function barrasProd(P) {
+    var mx = Math.max.apply(null, P.map(function (p) { return Math.abs(p.brecha); }).concat([u * 1.3, 0.0001]));
+    return P.map(function (p) {
+      return '<div class="barra ancha clic" data-prod="' + esc(p.producto) + '"><span>' + esc(corto(p.descripcion)) + '</span><div class="p"><i style="width:' + Math.max(2, Math.abs(p.brecha) / mx * 100).toFixed(0) + '%;background:' + colorBrecha(p.brecha, u) + '"></i>' +
+        '<em style="left:' + (u / mx * 100).toFixed(1) + '%"></em></div><b>' + pct(p.brecha) + '</b></div>';
+    }).join('');
+  }
+  function pResumen() {
+    var P = m.productos.slice().sort(function (a, b) { return b.brecha - a.brecha; }), M2 = m.maquinas.slice().sort(function (a, b) { return b.brecha - a.brecha; });
+    var x = '<div class="resumen">' +
+      '<div><b>' + m.cerradas + '</b><span>OT cerradas</span></div><div><b>' + m.productos.length + '</b><span>productos</span></div>' +
+      '<div' + (sobre.length ? ' class="malo"' : ' class="bueno"') + '><b>' + sobre.length + '</b><span>sobre el límite de ' + Math.round(u * 100) + '%</span></div>' +
+      '<div' + (alM.length ? ' class="malo"' : '') + '><b>' + alM.length + '</b><span>alertas</span></div></div>';
+    if (alM.length) x += '<div class="alertas" style="margin-top:12px">' + alM.slice(0, 3).map(function (a) { return '🔔 <b>Alerta ' + esc(a.fecha.slice(0, 5)) + ' · OT ' + esc(a.ot) + ':</b> ' + esc(a.detalle) + '.'; }).join('<br>') +
+      (alM.length > 3 ? '<br><button type="button" class="link" data-panel="alertas">Ver las ' + alM.length + ' alertas →</button>' : '') + '</div>';
+    x += '<h4 style="margin-top:14px">Los 5 productos con más brecha</h4>' + barrasProd(P.slice(0, 5)) +
+      '<button type="button" class="link" data-panel="productos">Ver los ' + P.length + ' productos →</button>';
+    if (M2.length) x += '<h4 style="margin-top:14px">Máquina con más brecha</h4><div class="ayuda" style="margin:0;font-size:14px;color:var(--tx)"><b>' + esc(M2[0].maquina) + '</b> · ' + pct(M2[0].brecha) +
+      ' <button type="button" class="link" data-panel="maquinas">Ver la brecha por máquina →</button></div>';
+    return x + '<div class="leyenda" style="margin-top:12px">Toque un producto para ver sus OT. Use los botones de arriba para ver cada tema.</div>';
+  }
+  function pProductos() {
+    var P = m.productos.slice().sort(function (a, b) { return b.brecha - a.brecha; }), un = unidadPieza();
+    if (S.verTabla) return '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><div class="seg" style="width:auto"><button type="button" data-tabla="0" style="padding:7px 14px">Gráfico</button><button type="button" class="on" style="padding:7px 14px">Tabla</button></div>' +
+      '<span class="ayuda" style="margin:0">Peso por pieza en:</span><div class="seg" style="width:auto"><button type="button" data-uni="kg" class="' + (un === 'kg' ? 'on' : '') + '" style="padding:7px 14px">kg</button><button type="button" data-uni="g" class="' + (un === 'g' ? 'on' : '') + '" style="padding:7px 14px">gramos</button></div></div>' +
+      '<div class="tw"><table><tr><th>Producto</th><th class="n">OT</th><th class="n">' + un + ' por pieza real</th><th class="n">Receta ' + un + ' por pieza</th><th class="n">Brecha</th><th></th></tr>' +
+      P.map(function (p) {
+        return '<tr class="clic" data-prod="' + esc(p.producto) + '"><td>' + esc(corto(p.descripcion)) + '</td><td class="n">' + p.ots + '</td><td class="n">' + kgPieza(p.g_real / 1000) + '</td><td class="n">' + kgPieza(p.g_rec / 1000) + '</td><td class="n">' + pct(p.brecha) + '</td><td>' +
+          (p.brecha > u ? '<span class="chip c-rojo">Revisión técnica</span>' : '<span class="chip c-ok">Sin diferencia</span>') + '</td></tr>';
+      }).join('') + '</table></div><div class="leyenda">Toque un producto para ver sus OT.</div>';
+    return '<div style="margin-bottom:8px"><div class="seg" style="width:auto;display:inline-flex"><button type="button" class="on" style="padding:7px 14px">Gráfico</button><button type="button" data-tabla="1" style="padding:7px 14px">Tabla (kg o gramos por pieza)</button></div></div>' +
+      barrasProd(P) + '<div class="leyenda">Rojo: sobre el límite de ' + Math.round(u * 100) + '% (línea negra) · amarillo: sobre la mitad del límite · verde: bien. Toque un producto para ver sus OT.</div>';
+  }
+  function pMaquinas() {
+    var M2 = m.maquinas.slice().sort(function (a, b) { return b.brecha - a.brecha; }), mx = Math.max.apply(null, M2.map(function (x) { return Math.abs(x.brecha); }).concat([u * 1.3, 0.0001]));
+    return M2.map(function (x) {
+      return '<div class="barra clic" data-maq="' + esc(x.maquina) + '"><span>' + esc(x.maquina) + '</span><div class="p"><i style="width:' + Math.max(3, Math.abs(x.brecha) / mx * 100).toFixed(0) + '%;background:' + colorBrecha(x.brecha, u) + '"></i><em style="left:' + (u / mx * 100).toFixed(1) + '%"></em></div><b>' + pct(x.brecha) + '</b></div>';
+    }).join('') + '<div class="leyenda">Toque una máquina para ver sus OT del mes.</div>';
+  }
+  function pMeses() { return mesAMesHtml(t, ks, u); }
+  function pAlertas() {
+    if (!alM.length) return '<div class="vacio">Sin alertas en ' + nomMes(S.mes) + '.</div>';
+    return '<div class="tw"><table><tr><th>Fecha</th><th>OT</th><th>Detalle</th></tr>' + alM.map(function (a) {
+      return '<tr class="clic" data-ota="' + esc(a.ot) + '"><td>' + esc(a.fecha.slice(0, 5)) + '</td><td><b>' + esc(a.ot) + '</b></td><td>' + esc(a.detalle) + '</td></tr>';
+    }).join('') + '</table></div><div class="leyenda">Alerta: la OT gastó más de ' + Math.round(u * 100) + '% sobre la receta. Toque una para ver de dónde sale su consumo.</div>';
+  }
+  function pMolienda() {
+    if (!m.molienda_color.length) return '<div class="vacio">Sin molienda reutilizada en ' + nomMes(S.mes) + '.</div>';
+    var mm = Math.max.apply(null, m.molienda_color.map(function (x) { return x.kg; }));
+    return m.molienda_color.map(function (x) {
+      var col = /AMARILL/i.test(x.material) ? '#d89416' : /VERDE/i.test(x.material) ? '#2f9a68' : /AZUL/i.test(x.material) ? '#3b7dd8' : /BLANC/i.test(x.material) ? '#9aa8a0' : '#6b7c73';
+      return '<div class="barra"><span>' + esc(corto(x.material).replace(/^MOLIENDA\s*/i, '')) + '</span><div class="p"><i style="width:' + (x.kg / mm * 100).toFixed(0) + '%;background:' + col + '"></i></div><b>' + f(x.kg, x.kg < 10 ? 1 : 0) + ' kg</b></div>';
+    }).join('') + '<div class="leyenda">Total del mes: ' + f(m.molienda, 0) + ' kg de molienda usada en lugar de resina nueva.</div>';
+  }
 }
 
 /* ===== resultados del mes con gráficos (pedido 15-12-2026) =====
  * 1. Evolución de la brecha total mes a mes (toque un mes para verlo). 2. Brecha de cada producto en el mes, con la línea del límite. */
 var MES_CORTO = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 function brechaMes(x) { return x && x.kg_receta ? x.kg_consumo / x.kg_receta - 1 : 0; }
-function resultadosHtml(t, ks, m, u) {
+function mesAMesHtml(t, ks, u) {
   var orden = ks.slice().reverse().slice(-12), vals = orden.map(function (k) { return brechaMes(t.meses[k]); });
   var tope = Math.max.apply(null, vals.map(Math.abs).concat([u, 0.0001])) * 1.15;
-  var h = '<div class="sec"><h4>Resultados de ' + nomMes(S.mes) + '</h4>';
-  var sobre = m.productos.filter(function (p) { return p.brecha > u; }).length;
-  h += '<div class="leyenda" style="font-size:14px;color:var(--tx);margin:0 0 10px">' + m.cerradas + ' OT cerradas · ' + m.productos.length + ' productos · brecha total <b>' + pct(brechaMes(m)) + '</b> · ' +
-    (sobre ? '<b style="color:var(--rojo)">' + sobre + ' producto' + (sobre > 1 ? 's' : '') + ' sobre el límite de ' + Math.round(u * 100) + '%</b>' : '<b style="color:var(--ok)">ningún producto sobre el límite</b>') + '</div>';
-  if (orden.length > 1) {
-    h += '<div style="font-weight:700;font-size:13px;margin:6px 0 2px">Brecha total mes a mes</div><div class="cols"><div class="lim" style="bottom:' + (u / tope * 88).toFixed(1) + '%"></div>' +
-      orden.map(function (k, i) {
-        var v = vals[i]; return '<button type="button" data-mes="' + k + '" class="' + (k === S.mes ? 'on' : '') + '"><b>' + pct(v) + '</b><i style="height:' + Math.max(2, Math.abs(v) / tope * 88).toFixed(1) + '%;background:' + colorBrecha(v, u) + '"></i></button>';
-      }).join('') + '</div><div class="cols-et">' + orden.map(function (k) { var p = k.split('-'); return '<span>' + MES_CORTO[Number(p[1]) - 1] + ' ' + p[0].slice(2) + '</span>'; }).join('') + '</div>' +
-      '<div class="leyenda">Línea roja: límite de ' + Math.round(u * 100) + '%. Toque una barra para ver ese mes.</div>';
-  }
-  var P = m.productos.slice().sort(function (a, b) { return b.brecha - a.brecha; });
-  var mx = Math.max.apply(null, P.map(function (p) { return Math.abs(p.brecha); }).concat([u * 1.3, 0.0001]));
-  h += '<div style="font-weight:700;font-size:13px;margin:16px 0 2px">Brecha de cada producto en el mes</div>' + P.map(function (p) {
-    return '<div class="barra ancha clic" data-prod="' + esc(p.producto) + '"><span>' + esc(corto(p.descripcion)) + '</span><div class="p"><i style="width:' + Math.max(2, Math.abs(p.brecha) / mx * 100).toFixed(0) + '%;background:' + colorBrecha(p.brecha, u) + '"></i>' +
-      '<em style="left:' + (u / mx * 100).toFixed(1) + '%"></em></div><b>' + pct(p.brecha) + '</b></div>';
-  }).join('') + '<div class="leyenda">Rojo: sobre el límite de ' + Math.round(u * 100) + '% (línea negra) · amarillo: sobre la mitad del límite · verde: bien. Toque un producto para ver sus OT.</div></div>';
+  var h = '<div class="cols"><div class="lim" style="bottom:' + (u / tope * 88).toFixed(1) + '%"></div>' +
+    orden.map(function (k, i) {
+      var v = vals[i]; return '<button type="button" data-mes="' + k + '" class="' + (k === S.mes ? 'on' : '') + '"><b>' + pct(v) + '</b><i style="height:' + Math.max(2, Math.abs(v) / tope * 88).toFixed(1) + '%;background:' + colorBrecha(v, u) + '"></i></button>';
+    }).join('') + '</div><div class="cols-et">' + orden.map(function (k) { var p = k.split('-'); return '<span>' + MES_CORTO[Number(p[1]) - 1] + ' ' + p[0].slice(2) + '</span>'; }).join('') + '</div>' +
+    '<div class="leyenda">Brecha total de cada mes. Línea roja: límite de ' + Math.round(u * 100) + '%. Toque una barra para ver ese mes.</div>';
+  h += '<div class="tw" style="margin-top:12px"><table><tr><th>Mes</th><th class="n">OT cerradas</th><th class="n">Kg receta</th><th class="n">Kg consumidos</th><th class="n">Brecha</th><th class="n">Productos sobre el límite</th></tr>' +
+    orden.slice().reverse().map(function (k) { var x = t.meses[k];
+      return '<tr class="clic" data-mes="' + k + '"><td>' + nomMes(k) + '</td><td class="n">' + x.cerradas + '</td><td class="n">' + f(x.kg_receta, 0) + '</td><td class="n">' + f(x.kg_consumo, 0) + '</td><td class="n">' + pct(brechaMes(x)) + '</td><td class="n">' + x.productos.filter(function (p) { return p.brecha > u; }).length + '</td></tr>';
+    }).join('') + '</table></div>';
   return h;
 }
 
